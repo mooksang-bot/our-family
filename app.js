@@ -106,6 +106,7 @@ let memberSession = 0;
 let entranceMember = '';
 let entranceBusy = false;
 let entranceMessage = '';
+let finishEntranceGreeting;
 let entranceAttempts = readLocal('entranceAttempts', { count: 0, until: 0 });
 let muted = readLocal('mute', false);
 let audio;
@@ -721,6 +722,30 @@ function openEntrance(member, message = '') {
   renderEntrance();
   byId('entrance-dialog').showModal();
 }
+function welcomeDaughter(member) {
+  const garden = byId('entrance-members');
+  const welcome = byId('garden-welcome');
+  const characters = garden.querySelectorAll('[data-entrance-member]');
+  const message = byId('garden-welcome-message');
+  garden.classList.add('garden-welcoming', 'welcoming-' + member);
+  characters.forEach(button => { button.disabled = true; });
+  welcome.hidden = false;
+  message.textContent = '어서 와, ' + memberName(member) + '! 만나서 반가워 ♥';
+  byId('garden-welcome-continue').focus({ preventScroll: true });
+  playSound('done');
+  return new Promise(resolve => {
+    const timer = setTimeout(() => finishEntranceGreeting?.(), 3500);
+    finishEntranceGreeting = () => {
+      clearTimeout(timer);
+      finishEntranceGreeting = undefined;
+      welcome.hidden = true;
+      message.textContent = '';
+      garden.classList.remove('garden-welcoming', 'welcoming-' + member);
+      characters.forEach(button => { button.disabled = false; });
+      resolve();
+    };
+  });
+}
 function renderHeader() {
   const identity = byId('identity');
   identity.innerHTML = me
@@ -1224,6 +1249,7 @@ function showPage() {
 }
 function leaveFamily() {
   memberSession += 1;
+  finishEntranceGreeting?.();
   me = '';
   db.clearMasterKey();
   byId('admin-password').value = '';
@@ -1409,6 +1435,7 @@ byId('entrance-members').addEventListener('click', event => {
   playSound('drop');
   openEntrance(member);
 });
+byId('garden-welcome-continue').addEventListener('click', () => finishEntranceGreeting?.());
 byId('entrance-dialog').addEventListener('cancel', event => {
   if (entranceBusy) event.preventDefault();
 });
@@ -1440,10 +1467,14 @@ byId('entrance-form').addEventListener('submit', async event => {
     }
     if (valid) {
       if (member !== 'dad') db.clearMasterKey();
-      me = member;
       entranceAttempts = { count: 0, until: 0 };
       writeLocal('entranceAttempts', entranceAttempts);
       byId('entrance-dialog').close();
+      if (member === 'esther' || member === 'elisha') {
+        await welcomeDaughter(member);
+        if (session !== memberSession) return;
+      }
+      me = member;
       if (location.hash !== '#family') history.replaceState(null, '', '#family');
       refreshSchedule();
       showPage();
