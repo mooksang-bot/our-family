@@ -987,7 +987,7 @@ function finishGardenRides() {
     const lines = gardenRestTalk[gardenStory % gardenRestTalk.length];
     speakGardenLines(gardenTalkBubbles[0], lines.parents, 1150, 3200);
     speakGardenLines(gardenTalkBubbles[1], lines.sisters, 250, 3500);
-    gardenSceneTimer = setTimeout(gatherGardenFamily, 7600);
+    gardenSceneTimer = setTimeout(waterGardenFlowers, 7600);
   });
 }
 function playGardenBall() {
@@ -1095,15 +1095,71 @@ function fetchGardenShuttle(onDelivery) {
     }, 440);
   }, 680);
 }
+function waterGardenFlowers() {
+  if (garden.querySelector('.garden-person:focus-visible')) {
+    gardenSceneTimer = setTimeout(waterGardenFlowers, 800);
+    return;
+  }
+  garden.classList.remove('garden-resting', 'garden-cat-greeting', 'garden-rides-coffee');
+  garden.classList.add('garden-family-watering');
+  clearGardenStory();
+  const layout = getComputedStyle(garden);
+  const stop = id => ['x', 'y'].map(axis => parseFloat(layout.getPropertyValue('--water-' + id + '-' + axis)));
+  const [dadX, dadY] = stop('dad');
+  const [momX, momY] = stop('mom');
+  const [estherX, estherY] = stop('esther');
+  const [elishaX, elishaY] = stop('elisha');
+  let remaining = members.length + 2;
+  const arrived = () => {
+    if (--remaining) return;
+    speakGardenLines(gardenTalkBubbles[0], [
+      ['dad', '꽃잎보다 흙 쪽에 물을 줘 보자.'],
+      ['mom', '난 이쪽에 아직 마른 꽃들이 보여.'],
+      ['dad', '여기도 다 줬어. 같이 하니 금방이네.']
+    ], 250, 3250);
+    speakGardenLines(gardenTalkBubbles[1], [
+      ['esther', '여기 보라색 꽃에도 물 줄게.'],
+      ['elisha', '강아지가 우리 따라 꽃밭까지 왔어!'],
+      ['esther', '고양이는 뒤에서 기다려 주고 있어.']
+    ], 950, 3250);
+    gardenSceneTimer = setTimeout(gatherGardenFamily, 11000);
+  };
+  for (const { id } of members) {
+    const actor = gardenActors[id];
+    walkAcrossGarden(actor, stop(id), () => {
+      actor.node.classList.add('is-watering');
+      arrived();
+    });
+  }
+  const pets = [
+    { id: 'dog', delay: 420, path: [[dadX + 18, dadY + 2], [momX + 13, momY - 8], [dadX + 20, dadY - 3]] },
+    { id: 'cat', delay: 600, path: [[estherX - 17, estherY - 12], [elishaX - 21, elishaY - 15], [estherX - 20, estherY - 8]] }
+  ];
+  for (const { id, delay, path } of pets) {
+    const actor = gardenActors[id];
+    clearTimeout(actor.timer);
+    const follow = (index, onArrival) => {
+      walkAcrossGarden(actor, path[index], () => {
+        onArrival?.();
+        actor.timer = setTimeout(() => follow((index + 1) % path.length), 1100);
+      });
+    };
+    actor.timer = setTimeout(() => follow(0, arrived), delay);
+  }
+}
 function gatherGardenFamily() {
   if (garden.querySelector('.garden-person:focus-visible')) {
     gardenSceneTimer = setTimeout(gatherGardenFamily, 1000);
     return;
   }
-  if (garden.classList.contains('garden-resting')) {
-    garden.classList.remove('garden-resting', 'garden-cat-greeting');
-    scheduleGardenStep(gardenActors.cat, 650);
-    scheduleGardenStep(gardenActors.dog, 850);
+  if (garden.classList.contains('garden-family-watering')) {
+    garden.classList.remove('garden-family-watering');
+    for (const { id } of members) gardenActors[id].node.classList.remove('is-watering');
+    for (const id of ['cat', 'dog']) {
+      const actor = gardenActors[id];
+      clearTimeout(actor.timer);
+      scheduleGardenStep(actor, 800);
+    }
   }
   garden.dataset.sisterActivity = gardenStories[gardenStory].sisters;
   const seats = Object.entries(gardenSeatPositions());
@@ -1150,7 +1206,7 @@ function syncGardenMotion() {
   if (shouldMove) gardenSceneTimer = setTimeout(gatherGardenFamily, 2000);
   else {
     clearTimeout(gardenSceneTimer);
-    garden.classList.remove('garden-together', 'garden-rides-coffee', 'garden-ball-scene', 'garden-resting', 'garden-cat-greeting');
+    garden.classList.remove('garden-together', 'garden-rides-coffee', 'garden-ball-scene', 'garden-resting', 'garden-cat-greeting', 'garden-family-watering');
   }
   Object.values(gardenActors).forEach(actor => {
     if (shouldMove) {
@@ -1163,7 +1219,7 @@ function syncGardenMotion() {
     actor.position = 0;
     actor.visits = 0;
     actor.node.removeAttribute('style');
-    actor.node.classList.remove('is-walking');
+    actor.node.classList.remove('is-walking', 'is-watering');
     actor.node.classList.add('is-at-activity');
   });
   updateGardenActivities();

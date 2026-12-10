@@ -81,6 +81,14 @@ p, h1, h2, h3, blockquote, li { overflow-wrap: anywhere; }
 .entrance-garden {
   --garden-chat-time: 6s;
   --garden-ball-size: clamp(8px, 3.1vw, 16px);
+  --water-dad-x: 23%;
+  --water-dad-y: 9%;
+  --water-mom-x: 38%;
+  --water-mom-y: 23%;
+  --water-esther-x: 71%;
+  --water-esther-y: 70%;
+  --water-elisha-x: 86%;
+  --water-elisha-y: 65%;
   --garden-rally-cycle: 3.5s;
   --garden-rally-rounds: 6;
   --garden-coffee-left: 10%;
@@ -137,6 +145,14 @@ p, h1, h2, h3, blockquote, li { overflow-wrap: anywhere; }
     --garden-coffee-y: 46%;
     --garden-dad-seat: 23%;
     --garden-mom-seat: 44%;
+    --water-dad-x: 27%;
+    --water-dad-y: 15%;
+    --water-mom-x: 30%;
+    --water-mom-y: 36%;
+    --water-esther-x: 75%;
+    --water-esther-y: 57%;
+    --water-elisha-x: 92%;
+    --water-elisha-y: 55%;
     inset: 0 auto auto 22%;
     width: 56%;
   }
@@ -199,7 +215,7 @@ p, h1, h2, h3, blockquote, li { overflow-wrap: anywhere; }
 .garden-esther { --garden-x: 61%; --ground: 31%; --actor-height: 28%; --garden-layer: 3; --garden-steps: url("assets/garden/esther-walk.webp"); }
 .garden-elisha { --garden-x: 81%; --ground: 12%; --garden-layer: 5; --actor-width: 21%; --actor-height: 27%; --garden-steps: url("assets/garden/elisha-walk.webp"); }
 .garden-dad .garden-figure { inset-inline: -13%; }
-.garden-figure :is(.garden-task, .garden-receive, .garden-pet-dog, .garden-cat-hello) { display: none; }
+.garden-figure :is(.garden-task, .garden-receive, .garden-pet-dog, .garden-cat-hello, .garden-water-pose, .garden-family-drops) { display: none; }
 .is-at-activity .garden-task { display: block; }
 .is-at-activity .garden-task + .garden-idle { display: none; }
 .garden-dad .garden-task { animation: garden-water 3.8s ease-in-out infinite; }
@@ -289,6 +305,46 @@ p, h1, h2, h3, blockquote, li { overflow-wrap: anywhere; }
   17%, 49% { left: 88%; top: 6%; opacity: 1; }
   31%, 63% { left: var(--splash, 10%); top: 95%; opacity: .9; }
   32%, 64% { left: var(--splash, 10%); top: 97%; opacity: 0; }
+}
+.garden-family-watering .garden-person { --actor-height: 22%; --actor-width: 19%; }
+.garden-family-watering .garden-figure { container-type: size; }
+.garden-family-watering .is-watering .garden-idle { visibility: hidden; }
+.garden-family-watering .is-watering :is(.garden-water-pose, .garden-family-drops),
+.garden-family-watering .garden-dad.is-watering .garden-task { display: block; }
+.garden-family-watering .garden-dad .garden-task { animation: none; }
+.garden-family-watering .is-watering .garden-figure {
+  animation: garden-family-pour 4.4s ease-in-out var(--water-delay, 0ms) infinite;
+}
+.garden-family-watering .garden-dad { --pour-turn: -4deg; --pour-run: calc(-1 * clamp(20px, 5vw, 58px)); --spout-x: max(-48cqw, -38cqh); --spout-y: min(30cqh, 39cqw); }
+.garden-family-watering .garden-mom { --pour-turn: -4deg; --pour-run: calc(-1 * clamp(42px, 14vw, 72px)); --pour-fall: clamp(33px, 8vh, 75px); --spout-x: max(-47cqw, -29cqh); --spout-y: min(37cqh, 61cqw); --water-delay: 480ms; }
+.garden-family-watering .garden-esther { --spout-x: min(47cqw, 23cqh); --spout-y: min(29cqh, 59cqw); --water-delay: 850ms; }
+.garden-family-watering .garden-elisha { --pour-fall: clamp(16px, 3vh, 28px); --spout-x: min(47cqw, 23cqh); --spout-y: min(30cqh, 61cqw); --water-delay: 220ms; }
+.garden-family-drops {
+  position: absolute;
+  left: calc(50% + var(--spout-x));
+  bottom: var(--spout-y);
+}
+.garden-family-drops i {
+  position: absolute;
+  width: 4px;
+  height: 6px;
+  border-radius: 75% 38% 72% 62%;
+  background: linear-gradient(#f1fdff, #6cc9ef);
+  box-shadow: 0 0 2px #edfcff;
+  opacity: 0;
+  animation: garden-family-water-drop 4.4s linear calc(var(--water-delay, 0ms) + var(--drop-offset, 0ms)) infinite;
+}
+.garden-family-drops i:nth-child(2) { --drop-offset: 180ms; }
+.garden-family-drops i:nth-child(3) { --drop-offset: 360ms; }
+@keyframes garden-family-pour {
+  0%, 12%, 75%, 100% { rotate: 0deg; }
+  23%, 62% { rotate: var(--pour-turn, 4deg); }
+}
+@keyframes garden-family-water-drop {
+  0%, 23%, 45%, 64%, 100% { opacity: 0; }
+  24%, 46% { opacity: 1; translate: 0 0; }
+  37%, 58% { opacity: .85; translate: var(--pour-run, clamp(20px, 5vw, 58px)) var(--pour-fall, clamp(19px, 5vh, 42px)); }
+  38%, 59% { opacity: 0; translate: var(--pour-run, clamp(20px, 5vw, 58px)) var(--pour-fall, clamp(19px, 5vh, 42px)); }
 }
 .garden-chat {
   position: absolute;
@@ -568,6 +624,10 @@ p, h1, h2, h3, blockquote, li { overflow-wrap: anywhere; }
 .garden-ball-scene .garden-sister-line { --line-bottom: 42%; }
 .garden-resting .garden-sister-line[data-speaker="esther"] { --line-bottom: 67%; }
 .garden-resting .garden-sister-line[data-speaker="elisha"] { --line-bottom: 42%; }
+.garden-family-watering .garden-line[data-speaker="dad"] { --line-x: max(24%, var(--water-dad-x)); --line-bottom: calc(var(--water-dad-y) + 25%); }
+.garden-family-watering .garden-line[data-speaker="mom"] { --line-x: max(24%, var(--water-mom-x)); --line-bottom: calc(var(--water-mom-y) + 25%); }
+.garden-family-watering .garden-line[data-speaker="esther"] { --line-x: min(75%, var(--water-esther-x)); --line-bottom: calc(var(--water-esther-y) + 24%); }
+.garden-family-watering .garden-line[data-speaker="elisha"] { --line-x: min(77%, var(--water-elisha-x)); --line-bottom: calc(var(--water-elisha-y) + 24%); }
 .garden-line[data-speaker="dad"] { --line-x: max(25%, var(--garden-dad-seat)); }
 .garden-line[data-speaker="mom"] { --line-x: var(--garden-mom-seat); }
 .garden-line[data-speaker="esther"] { --line-x: min(73%, var(--garden-esther-seat)); --tail-x: 58%; }
