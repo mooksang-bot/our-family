@@ -804,7 +804,7 @@ function updateGardenActivities() {
   }
   garden.classList.toggle('garden-watering', atStop('dad'));
   garden.classList.toggle('garden-chatting', chatting);
-  garden.classList.toggle('garden-playing', atStop('elisha') && atStop('dog'));
+  garden.classList.toggle('garden-playing', Boolean(garden.dataset.ballFetch) || (atStop('elisha') && atStop('dog')));
 }
 function scheduleGardenStep(actor, delay) {
   actor.timer = setTimeout(() => {
@@ -976,26 +976,44 @@ function finishGardenRides() {
 function playGardenBall() {
   const { elisha, dog } = gardenActors;
   garden.classList.add('garden-ball-scene');
+  const finish = () => {
+    delete garden.dataset.ballFetch;
+    garden.classList.remove('garden-ball-scene');
+    elisha.node.classList.remove('is-at-activity');
+    updateGardenActivities();
+    scheduleGardenStep(dog, 900);
+    finishGardenRides();
+  };
   let remaining = 2;
   const arrived = actor => {
     actor.position = 0;
     actor.node.classList.add('is-at-activity');
     if (--remaining) return;
     updateGardenActivities();
-    speakGardenLines(gardenTalkBubbles[1], [
-      ['elisha', '자전거는 여기 세워 둘게. 공 받을래?'],
-      ['elisha', '여기야! 이번엔 조금 더 멀리 던져 볼게.'],
-      ['elisha', '잘 잡았어! 이리 와.']
-    ], 200, 4700);
+    speakGardenLines(gardenTalkBubbles[1], [['elisha', '자전거는 여기 세워 둘게. 공 받을래?']], 0, 1900);
     gardenSceneTimer = setTimeout(() => {
-      garden.classList.remove('garden-ball-scene');
-      elisha.node.classList.remove('is-at-activity');
-      updateGardenActivities();
-      scheduleGardenStep(dog, 900);
-      finishGardenRides();
-    }, 15200);
+      fetchGardenBall(() => fetchGardenBall(finish));
+    }, 1100);
   };
   for (const actor of [elisha, dog]) walkAcrossGarden(actor, actor.stops[0], () => arrived(actor));
+}
+function fetchGardenBall(onReturn) {
+  const { elisha, dog } = gardenActors;
+  const [elishaX, elishaY] = elisha.stops[0];
+  garden.dataset.ballFetch = 'throw';
+  gardenSceneTimer = setTimeout(() => {
+    walkAcrossGarden(dog, [51, 9], () => {
+      garden.dataset.ballFetch = 'pickup';
+      gardenSceneTimer = setTimeout(() => {
+        garden.dataset.ballFetch = 'carry';
+        walkAcrossGarden(dog, [elishaX - 15, elishaY + 2], () => {
+          garden.dataset.ballFetch = 'returned';
+          speakGardenLines(gardenTalkBubbles[1], [['elisha', '공 가져다줘서 고마워!']], 0, 1900);
+          gardenSceneTimer = setTimeout(onReturn, 2100);
+        });
+      }, 400);
+    });
+  }, 220);
 }
 function clearGardenStory() {
   gardenTalkTimers.splice(0).forEach(timer => clearTimeout(timer));
@@ -1007,6 +1025,7 @@ function clearGardenStory() {
   delete garden.dataset.parentActivity;
   delete garden.dataset.sisterActivity;
   delete garden.dataset.dogFetch;
+  delete garden.dataset.ballFetch;
 }
 function speakGardenLines(bubble, lines, delay, spacing) {
   const say = ([speaker, line]) => {

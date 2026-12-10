@@ -80,6 +80,7 @@ p, h1, h2, h3, blockquote, li { overflow-wrap: anywhere; }
 }
 .entrance-garden {
   --garden-chat-time: 6s;
+  --garden-ball-size: clamp(8px, 3.1vw, 16px);
   --garden-rally-cycle: 3.5s;
   --garden-rally-rounds: 6;
   --garden-coffee-left: 10%;
@@ -361,28 +362,58 @@ p, h1, h2, h3, blockquote, li { overflow-wrap: anywhere; }
   filter: drop-shadow(0 2px 2px #35312045);
 }
 .garden-cat .garden-walk { opacity: 1; background-position-x: 100%; }
-.garden-ball {
+:is(.garden-ball, .garden-carried-ball, .garden-received-ball) {
   position: absolute;
-  z-index: 4;
-  visibility: hidden;
-  left: 72%;
-  bottom: 14%;
-  width: clamp(8px, 3.1%, 16px);
+  width: var(--garden-ball-size);
   aspect-ratio: 1;
   border: 1px solid #ce7643;
   border-radius: 50%;
   background: radial-gradient(circle at 30% 27%, #fff6c6 7%, #ffbf68 33%, #ec6f51 78%);
 }
+.garden-ball {
+  z-index: 4;
+  visibility: hidden;
+  left: 72%;
+  bottom: 14%;
+}
 .garden-playing .garden-ball {
   visibility: visible;
   animation: garden-ball 7.6s linear infinite;
 }
-.garden-ball-scene.garden-playing .garden-elisha .garden-task {
-  animation: garden-throw-ball 7.6s ease-in-out infinite;
+.garden-carried-ball, .garden-received-ball { display: none; translate: -50% 0; }
+.garden-carried-ball { left: 16%; bottom: 48%; }
+.garden-ball-scene .garden-elisha .garden-figure { container-type: size; }
+.garden-received-ball { left: calc(50% - min(46%, 30cqh)); bottom: min(29%, 43cqw); }
+[data-ball-fetch] .garden-ball {
+  left: 46%;
+  bottom: 12%;
+  translate: -50% 0;
+  animation: none;
+}
+[data-ball-fetch="throw"] .garden-ball { animation: garden-ball-flight 740ms ease-in both; }
+[data-ball-fetch="throw"] .garden-elisha .garden-task { animation: garden-throw-ball 580ms ease-in-out both; }
+[data-ball-fetch] .garden-dog .garden-idle { visibility: hidden; }
+[data-ball-fetch] .garden-dog .garden-walk { opacity: 1; }
+[data-ball-fetch="pickup"] .garden-dog .garden-walk { animation: garden-ball-pickup 400ms ease-in-out both; }
+:is([data-ball-fetch="carry"], [data-ball-fetch="returned"]) .garden-ball { visibility: hidden; }
+:is([data-ball-fetch="carry"], [data-ball-fetch="returned"]) .garden-elisha .garden-task { display: none; }
+:is([data-ball-fetch="carry"], [data-ball-fetch="returned"]) .garden-elisha .garden-receive { display: block; }
+[data-ball-fetch="carry"] .garden-carried-ball,
+[data-ball-fetch="returned"] .garden-received-ball { display: block; }
+@keyframes garden-ball-flight {
+  0% { left: 71%; bottom: 24%; }
+  26% { left: 63%; bottom: 29%; }
+  68% { left: 50%; bottom: 12%; }
+  82% { left: 48%; bottom: 15%; }
+  100% { left: 46%; bottom: 12%; }
+}
+@keyframes garden-ball-pickup {
+  0%, 100% { transform: none; }
+  58% { transform: rotate(-16deg) translateY(8%); }
 }
 @keyframes garden-throw-ball {
-  0%, 19%, 55%, 76%, 100% { transform: none; }
-  9%, 67% { transform: translateX(-5%) rotate(-7deg); }
+  0%, 100% { transform: none; }
+  28% { transform: translateX(-5%) rotate(-7deg); }
 }
 @keyframes garden-puppy {
   0%, 50%, 61%, 100% { transform: none; }
