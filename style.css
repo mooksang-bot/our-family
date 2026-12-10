@@ -199,7 +199,7 @@ p, h1, h2, h3, blockquote, li { overflow-wrap: anywhere; }
 .garden-esther { --garden-x: 61%; --ground: 31%; --actor-height: 28%; --garden-layer: 3; --garden-steps: url("assets/garden/esther-walk.webp"); }
 .garden-elisha { --garden-x: 81%; --ground: 12%; --garden-layer: 5; --actor-width: 21%; --actor-height: 27%; --garden-steps: url("assets/garden/elisha-walk.webp"); }
 .garden-dad .garden-figure { inset-inline: -13%; }
-.garden-figure :is(.garden-task, .garden-receive, .garden-pet-dog) { display: none; }
+.garden-figure :is(.garden-task, .garden-receive, .garden-pet-dog, .garden-cat-hello) { display: none; }
 .is-at-activity .garden-task { display: block; }
 .is-at-activity .garden-task + .garden-idle { display: none; }
 .garden-dad .garden-task { animation: garden-water 3.8s ease-in-out infinite; }
@@ -423,6 +423,36 @@ p, h1, h2, h3, blockquote, li { overflow-wrap: anywhere; }
 @keyframes garden-set-ball-down {
   to { left: 18%; bottom: 0; }
 }
+.garden-resting .garden-elisha .garden-idle,
+.garden-resting .garden-dog .garden-idle,
+.garden-cat-greeting .garden-esther .garden-idle { visibility: hidden; }
+.garden-resting .garden-pet-dog { display: block; }
+.garden-resting .garden-received-ball { display: block; left: 18%; bottom: 0; }
+.garden-resting .garden-dog .garden-walk {
+  opacity: 1;
+  transform: scaleX(-1);
+  animation: garden-dog-rest 2.8s ease-in-out infinite;
+}
+.garden-cat-greeting .garden-esther .garden-cat-hello {
+  display: block;
+  height: 80%;
+  top: auto;
+  animation: garden-esther-greet 640ms ease-out both;
+}
+.garden-cat-greeting .garden-cat .garden-walk {
+  transform: none;
+  animation: garden-cat-sniff 2s ease-in-out 2;
+}
+@keyframes garden-dog-rest {
+  50% { transform: scaleX(-1) scaleY(.96); }
+}
+@keyframes garden-esther-greet {
+  from { transform: translateY(-8%) rotate(-3deg); }
+}
+@keyframes garden-cat-sniff {
+  36% { transform: translateX(-6%) rotate(-4deg); }
+  60% { transform: translateX(-4%); }
+}
 @keyframes garden-ball-flight {
   0% { left: 71%; bottom: 24%; }
   26% { left: 63%; bottom: 29%; }
@@ -536,6 +566,8 @@ p, h1, h2, h3, blockquote, li { overflow-wrap: anywhere; }
 .garden-parent-line { --line-bottom: calc(var(--garden-coffee-y) + var(--garden-coffee-height) + 3%); }
 .garden-sister-line { --line-bottom: calc(var(--garden-sister-y) + var(--garden-sister-height) + 4%); }
 .garden-ball-scene .garden-sister-line { --line-bottom: 42%; }
+.garden-resting .garden-sister-line[data-speaker="esther"] { --line-bottom: 67%; }
+.garden-resting .garden-sister-line[data-speaker="elisha"] { --line-bottom: 42%; }
 .garden-line[data-speaker="dad"] { --line-x: max(25%, var(--garden-dad-seat)); }
 .garden-line[data-speaker="mom"] { --line-x: var(--garden-mom-seat); }
 .garden-line[data-speaker="esther"] { --line-x: min(73%, var(--garden-esther-seat)); --tail-x: 58%; }
@@ -687,6 +719,8 @@ p, h1, h2, h3, blockquote, li { overflow-wrap: anywhere; }
 .garden-rides-coffee :is(.garden-dad, .garden-mom) .garden-figure { visibility: hidden; }
 .garden-rides-coffee .coffee-book { display: none; }
 .garden-rides-coffee .coffee-sips { animation: garden-two-poses 6.4s steps(1, end) infinite; }
+.garden-resting .coffee-sips { animation: none; background-position-x: 100%; }
+.garden-resting:has(.garden-parent-line[data-speaker="mom"]:not([hidden])) .coffee-sips { background-position-x: 0%; }
 .garden-figure .garden-wave { display: none; }
 .garden-welcoming .garden-wave { display: block; animation: garden-wave .78s ease-in-out 4; }
 .garden-welcoming :is(.garden-dad, .garden-mom) :is(.garden-task, .garden-idle),
