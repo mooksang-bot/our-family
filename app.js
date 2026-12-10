@@ -99,9 +99,9 @@ let now = seoulNow();
 let activePeriod = null;
 let weekOffset = 0;
 const db = createSharedDb('family');
-let me = readLocal('sessionMember', '');
-if (!members.some(member => member.id === me) || (me === 'dad' && !db.isMaster())) me = '';
-if (me !== 'dad' && db.isMaster()) db.clearMasterKey();
+let me = '';
+writeLocal('sessionMember', null);
+db.clearMasterKey();
 let memberSession = 0;
 let entranceMember = '';
 let entranceBusy = false;
@@ -1225,7 +1225,6 @@ function showPage() {
 function leaveFamily() {
   memberSession += 1;
   me = '';
-  writeLocal('sessionMember', null);
   db.clearMasterKey();
   byId('admin-password').value = '';
   byId('dad-password-form').reset();
@@ -1426,6 +1425,7 @@ byId('entrance-form').addEventListener('submit', async event => {
   const input = byId('entrance-password');
   const password = input.value;
   if (!password) return;
+  const session = memberSession;
   input.value = '';
   entranceBusy = true;
   entranceMessage = '';
@@ -1434,13 +1434,17 @@ byId('entrance-form').addEventListener('submit', async event => {
     const valid = member === 'dad'
       ? await db.setMasterKey(password)
       : await db.check('keys/' + member, 'value', password);
+    if (session !== memberSession) {
+      if (valid && member === 'dad' && me !== 'dad') db.clearMasterKey();
+      return;
+    }
     if (valid) {
       if (member !== 'dad') db.clearMasterKey();
       me = member;
       entranceAttempts = { count: 0, until: 0 };
       writeLocal('entranceAttempts', entranceAttempts);
-      writeLocal('sessionMember', member);
       byId('entrance-dialog').close();
+      if (location.hash !== '#family') history.replaceState(null, '', '#family');
       refreshSchedule();
       showPage();
       receiveStickers();
@@ -1460,7 +1464,7 @@ byId('entrance-form').addEventListener('submit', async event => {
       event.target.classList.add('entrance-error');
     }
   } catch {
-    entranceMessage = '공유 저장소에 연결하지 못했어요. 다시 시도해 주세요.';
+    if (session === memberSession) entranceMessage = '공유 저장소에 연결하지 못했어요. 다시 시도해 주세요.';
   } finally {
     entranceBusy = false;
     if (!me && byId('entrance-dialog').open) {
@@ -1949,7 +1953,10 @@ setInterval(refreshSchedule, 5000);
 setInterval(() => {
   if (!me && entranceAttempts.until) renderEntrance();
 }, 1000);
-window.addEventListener('pageshow', refreshPublishedApp);
+window.addEventListener('pageshow', event => {
+  if (event.persisted) leaveFamily();
+  void refreshPublishedApp();
+});
 window.addEventListener('pagehide', stopRaceMusic);
 window.addEventListener('pagehide', stopAnimalMusic);
 document.addEventListener('visibilitychange', refreshPublishedApp);

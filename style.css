@@ -61,8 +61,8 @@ p, h1, h2, h3, blockquote, li { overflow-wrap: anywhere; }
   position: relative;
   isolation: isolate;
   align-self: center;
-  width: min(100%, 126dvh, 720px);
-  aspect-ratio: 1.74;
+  width: min(100%, 105dvh, 720px);
+  aspect-ratio: 1.42;
   flex: none;
   background: radial-gradient(ellipse at 50% 68%, #ffdd8c97, transparent 70%);
 }
@@ -70,7 +70,7 @@ p, h1, h2, h3, blockquote, li { overflow-wrap: anywhere; }
 .mini-person {
   position: absolute;
   left: var(--room-x);
-  bottom: 8%;
+  bottom: 2%;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -78,7 +78,7 @@ p, h1, h2, h3, blockquote, li { overflow-wrap: anywhere; }
   gap: 2px;
   width: 17%;
   min-width: 44px;
-  height: 55%;
+  height: 72%;
   padding: 0;
   border: 0;
   border-radius: 12px;
@@ -86,9 +86,12 @@ p, h1, h2, h3, blockquote, li { overflow-wrap: anywhere; }
   transform: translateX(-50%);
 }
 .mini-person img {
-  width: 100%;
-  height: var(--figure-height, 77%);
+  flex: none;
+  width: 150%;
+  max-width: none;
+  height: var(--figure-height, 72%);
   object-fit: contain;
+  pointer-events: none;
   filter: drop-shadow(0 2px 2px #4d311d70);
   animation: mini-house-walk var(--pace) ease-in-out var(--offset) infinite;
 }
@@ -107,8 +110,8 @@ p, h1, h2, h3, blockquote, li { overflow-wrap: anywhere; }
 .mini-person:is(:hover, :focus-visible) span { background: #ffd477; }
 .mini-dad { --room-x: 20%; --pace: 4s; --offset: -1.5s; }
 .mini-mom { --room-x: 38%; --pace: 4.6s; --offset: -.7s; }
-.mini-esther { --room-x: 63%; --pace: 3.4s; --offset: -2.2s; --figure-height: 70%; }
-.mini-elisha { --room-x: 81%; --pace: 3.1s; --offset: -.9s; --figure-height: 65%; }
+.mini-esther { --room-x: 63%; --pace: 3.4s; --offset: -2.2s; --figure-height: 65.5%; }
+.mini-elisha { --room-x: 81%; --pace: 3.1s; --offset: -.9s; --figure-height: 60.8%; }
 @keyframes mini-house-walk {
   0%, 100% { transform: translateX(-9%) rotate(-3deg); }
   25% { transform: translate(0, -7%) rotate(3deg); }
