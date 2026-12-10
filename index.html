@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#fff5e9">
-  <meta name="app-version" content="8d8bae010cac0105">
+  <meta name="app-version" content="782cae474235e7b2">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <title>우리 가족</title>
   <link rel="manifest" href="app.webmanifest">
@@ -14,7 +14,18 @@
   <script src="app.js" defer></script>
 </head>
 <body>
-  <div class="app">
+  <section class="entrance" id="entrance" aria-labelledby="entrance-title">
+    <h1 id="entrance-title">우리 가족</h1>
+    <p>내 사진을 고르고 입장해요.</p>
+    <div class="entrance-grid" id="entrance-members" role="group" aria-label="입장할 식구"></div>
+    <form class="entrance-form" id="entrance-form" hidden>
+      <label id="entrance-label" for="entrance-password">비밀번호</label>
+      <input id="entrance-password" type="password" autocomplete="off" required>
+      <button class="primary" id="entrance-submit" type="submit">입장하기</button>
+    </form>
+    <p class="entrance-status" id="entrance-status" role="status"></p>
+  </section>
+  <div class="app" id="family-app" hidden>
     <header class="top">
       <a class="brand" href="#family" aria-label="우리 가족 홈"><img src="assets/icon-192.webp" alt="" width="48" height="48"><span>우리 가족</span></a>
       <div class="top-actions">
@@ -137,6 +148,7 @@
             <button type="button" data-jump="more-mission">🏅 팀 미션</button>
             <button type="button" data-jump="more-events">🎂 생일·기념일</button>
             <button type="button" data-jump="more-settings">⚙️ 설정</button>
+            <button type="button" data-jump="dad-admin" id="jump-admin" hidden>🔑 아빠 관리</button>
           </div>
         </header>
         <section class="panel family-extra" id="more-thanks" tabindex="-1">
@@ -144,6 +156,7 @@
           <div class="thanks-receipt" id="more-thanks-today" hidden>
             <strong>오늘 감사를 남겼어요 ✨</strong>
             <p id="more-thanks-text"></p>
+            <div id="more-thanks-actions"></div>
           </div>
           <h3 class="thanks-history-title">지난 가족 감사</h3>
           <div id="more-thanks-list"></div>
@@ -154,11 +167,51 @@
         <section class="panel family-extra" id="more-events" tabindex="-1"><h2>생일·기념일</h2><div id="event-list"></div></section>
         <section class="panel family-extra" id="more-settings" tabindex="-1">
           <h2>설정</h2>
-          <p id="parent-settings-hint">생일·기념일과 팀 미션은 아빠·엄마가 설정할 수 있어요.</p>
-          <div class="extra-actions" id="parent-settings" hidden>
+          <p>내 사진과 캐릭터는 우리 가족 카드에서 바꿀 수 있어요.</p>
+          <h3 class="thanks-history-title">내가 보낸 응원</h3>
+          <div id="sent-stickers"></div>
+        </section>
+        <section class="panel family-extra" id="dad-admin" tabindex="-1" hidden>
+          <h2>아빠 관리</h2>
+          <details class="admin-form">
+            <summary>아빠 비밀번호 바꾸기</summary>
+            <form id="dad-password-form">
+              <label for="dad-password">새 아빠 비밀번호</label>
+              <input id="dad-password" type="password" maxlength="4000" autocomplete="off" required>
+              <label for="dad-password-confirm">새 아빠 비밀번호 다시 입력</label>
+              <input id="dad-password-confirm" type="password" maxlength="4000" autocomplete="off" required>
+              <button class="primary" type="submit">아빠 비밀번호 바꾸기</button>
+            </form>
+          </details>
+          <form id="admin-password-form" class="admin-form">
+            <label for="admin-password-member">비밀번호를 정할 식구</label>
+            <select id="admin-password-member"><option value="mom">엄마</option><option value="esther">에스더</option><option value="elisha">엘리사</option></select>
+            <label for="admin-password">새 비밀번호</label>
+            <input id="admin-password" type="password" maxlength="4000" autocomplete="off" required>
+            <button class="primary" type="submit">비밀번호 저장</button>
+          </form>
+          <div class="extra-actions">
+            <button class="small-button" type="button" id="admin-prizes">상품 설정</button>
             <button class="small-button" type="button" id="add-event">생일·기념일 추가</button>
+            <button class="small-button" type="button" data-jump="more-events">생일·기념일 편집</button>
             <button class="small-button" type="button" id="edit-mission">팀 미션 설정</button>
           </div>
+          <h3 class="thanks-history-title">가족 사진·캐릭터</h3>
+          <div id="admin-members"></div>
+          <form id="admin-bonus-form" class="admin-form">
+            <label for="admin-bonus-member">이번 달 점수 보정 <small id="admin-bonus-month"></small></label>
+            <select id="admin-bonus-member"><option value="dad">아빠</option><option value="mom">엄마</option><option value="esther">에스더</option><option value="elisha">엘리사</option></select>
+            <label for="admin-bonus-points">월간 보정값 (예: 3 또는 -2)</label>
+            <input id="admin-bonus-points" type="number" step="1" required>
+            <small id="admin-bonus-current"></small>
+            <button class="primary" type="submit">점수 보정 적용</button>
+          </form>
+          <label class="admin-record-label" for="admin-record-type">가족 기록 관리</label>
+          <select id="admin-record-type">
+            <option value="topics">기도제목</option><option value="entries">필사</option>
+            <option value="thanks">감사 한 줄</option><option value="answers">응답 일기</option><option value="cheers">응원 스티커</option>
+          </select>
+          <div id="admin-records"></div>
         </section>
       </section>
     </main>
@@ -172,11 +225,12 @@
   </div>
 
   <input type="file" id="photo-file" accept="image/*" hidden>
-  <dialog id="identity-dialog" aria-labelledby="identity-title">
-    <h2 id="identity-title">나는 누구?</h2>
-    <p>이 휴대폰에서 사용할 이름을 골라 주세요.</p>
-    <div class="identity-options" id="identity-options"></div>
-    <form method="dialog"><button class="small-button">닫기</button></form>
+  <dialog id="logout-dialog" aria-labelledby="logout-title">
+    <h2 id="logout-title">입장 화면으로 나갈까요?</h2>
+    <div class="dialog-actions">
+      <button class="small-button" type="button" data-close="logout-dialog">취소</button>
+      <button class="primary" id="logout-confirm" type="button">나가기</button>
+    </div>
   </dialog>
 
   <dialog id="animal-dialog" aria-labelledby="animal-title">
@@ -214,12 +268,22 @@
   </dialog>
 
   <dialog id="delete-dialog" aria-labelledby="delete-title">
-    <h2 id="delete-title">기도제목을 지울까요?</h2>
+    <h2 id="delete-title">이 기록을 지울까요?</h2>
     <p id="delete-preview"></p>
     <div class="dialog-actions">
       <button class="small-button" type="button" data-close="delete-dialog">취소</button>
-      <button class="primary" id="delete-topic" type="button">삭제</button>
+      <button class="primary" id="delete-record" type="button">삭제</button>
     </div>
+  </dialog>
+  <dialog id="record-dialog" aria-labelledby="record-title">
+    <h2 id="record-title">기록 수정</h2>
+    <form id="record-form">
+      <div id="record-ref-field" hidden><label for="record-ref">구절</label><input id="record-ref" maxlength="120"></div>
+      <div id="record-text-field"><label for="record-text">내용</label><textarea id="record-text" rows="4"></textarea></div>
+      <div id="record-sticker-field" hidden><label for="record-sticker">응원 스티커</label><select id="record-sticker"></select></div>
+      <button class="primary" type="submit">저장</button>
+      <button class="small-button" type="button" data-close="record-dialog">취소</button>
+    </form>
   </dialog>
   <dialog id="sticker-dialog" aria-labelledby="sticker-title">
     <h2 id="sticker-title">응원 스티커 보내기</h2>

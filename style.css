@@ -42,6 +42,46 @@ p, h1, h2, h3, blockquote, li { overflow-wrap: anywhere; }
   box-shadow: 0 0 48px #6741280d;
   padding-bottom: calc(98px + env(safe-area-inset-bottom));
 }
+.entrance {
+  width: min(100%, 540px);
+  min-height: 100svh;
+  margin-inline: auto;
+  padding: calc(12px + env(safe-area-inset-top)) clamp(12px, 5vw, 24px) calc(10px + env(safe-area-inset-bottom));
+  color: #fff8df;
+  text-align: center;
+  background: linear-gradient(#35281e46, #37271bde), #5c4030 url("assets/morning.webp") center / cover;
+}
+.entrance h1 { font-size: clamp(1.65rem, 8.6vw, 2.5rem); line-height: 1.05; letter-spacing: -.07em; text-shadow: 0 2px 10px #302013; }
+.entrance > p:first-of-type { margin: 4px 0 10px; font-size: .84rem; font-weight: 750; text-shadow: 0 1px 6px #382113; }
+.entrance-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.entrance-member {
+  min-width: 0;
+  padding: 4px 4px 0;
+  border: 2px solid #e5b86f;
+  border-radius: 17px;
+  color: #5d3627;
+  background: linear-gradient(#fff5c9, #f9d691);
+  box-shadow: 0 3px 9px #4e2d2738;
+  overflow: hidden;
+}
+.entrance-member[aria-pressed="true"] {
+  border-color: #fff0a0;
+  box-shadow: 0 0 0 2px #fdd97b, 0 0 16px #ffe194b8;
+  animation: shimmer 2.8s ease-in-out infinite;
+}
+.entrance-member .avatar { width: 100%; height: clamp(76px, 17svh, 146px); border-radius: 11px; object-position: center 44%; }
+.entrance-member > span { display: flex; align-items: center; justify-content: center; min-height: 32px; gap: 5px; }
+.entrance-member .animal-image { width: 30px; height: 30px; }
+.entrance-form { margin-top: 11px; text-align: left; }
+.entrance-form label { font-size: .78rem; }
+.entrance-form input { min-height: 42px; }
+.entrance-form .primary { margin-top: 0; min-height: 46px; border-color: #e9ab54; background: linear-gradient(#a65b34, #78412b); }
+.entrance-status { min-height: 1.1em; margin-top: 5px; color: #fff2d0; font-size: .78rem; font-weight: 780; }
+.entrance-error { animation: entrance-shake .35s ease-out; }
+@keyframes entrance-shake {
+  23%, 62% { transform: translateX(-4px); }
+  42%, 80% { transform: translateX(4px); }
+}
 .top {
   display: flex;
   align-items: center;
@@ -672,6 +712,16 @@ dialog h2 { margin-bottom: 10px; }
 .event-list-item, .sticker-records > li { display: flex; justify-content: space-between; align-items: center; gap: 7px; }
 .event-list-item > span { min-width: 0; }
 .extra-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.admin-form { margin-top: 12px; padding: 10px; border: 1px solid #eed4a2; border-radius: 13px; background: #fff7e6; }
+.admin-form > summary { cursor: pointer; font-weight: 800; }
+.admin-form > form { margin-top: 8px; }
+.admin-record-label { display: block; margin-top: 14px; font-weight: 800; }
+.admin-member { display: flex; align-items: center; gap: 7px; }
+.admin-member .avatar { width: 38px; height: 38px; }
+.admin-member .record-actions { margin: 0 0 0 auto; }
+.record-actions { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 5px; }
+.record-actions .small-button, .admin-member .small-button { min-height: 38px; padding-inline: 8px; }
+.topic-item .record-actions + button { margin-top: 5px; }
 .event-banner, .event-prayer, .answered-topic { border: 1px solid #e9b34d; background: #fff3cb; }
 .event-banner { display: flex; align-items: center; gap: 10px; }
 .event-banner > span { flex: none; font-size: 1.7rem; filter: drop-shadow(0 2px 4px #9c581d39); }
