@@ -126,8 +126,9 @@ const gardenActors = Object.fromEntries(Object.entries(gardenRoutes).map(([id, s
 ]));
 const gardenRides = {
   esther: {
-    route: [[56, 52], [41, 53], [31, 46], [34, 36], [44, 30], [54, 35], [59, 43], [61, 49]],
-    speed: 46,
+    // 아빠와 엄마가 앉는 탁자에서 떨어진 오른쪽 잔디를 돈다.
+    route: [[76, 43], [81, 37], [82, 43], [81, 53], [79, 61], [75, 57], [73, 51], [73, 45]],
+    speed: 31,
     label: '고양이를 타고 산책하는 에스더'
   },
   elisha: { center: [54, 5.5], radius: [31, 5], angle: .35, speed: 70, label: '자전거를 타는 엘리사' }
