@@ -934,9 +934,11 @@ function startGardenRide(actor, onReady) {
     ];
     actor.timer = setTimeout(() => {
       stopGardenRide(actor);
-      if (catRide) scheduleGardenStep(gardenActors.cat, 450);
-      if (!Object.keys(gardenRides).some(id => gardenActors[id].riding)) {
-        gardenSceneTimer = setTimeout(gatherGardenFamily, 400);
+      if (catRide) {
+        scheduleGardenStep(gardenActors.cat, 450);
+        finishGardenRides();
+      } else {
+        playGardenBall();
       }
     }, duration * options.iterations);
   };
@@ -966,6 +968,34 @@ function stopGardenRide(actor) {
   actor.node.classList.remove('is-riding');
   actor.node.removeAttribute('aria-label');
   if (actor === gardenActors.esther) garden.classList.remove('garden-cat-riding');
+}
+function finishGardenRides() {
+  if (gardenActors.esther.riding || gardenActors.elisha.riding || garden.classList.contains('garden-ball-scene')) return;
+  gardenSceneTimer = setTimeout(gatherGardenFamily, 400);
+}
+function playGardenBall() {
+  const { elisha, dog } = gardenActors;
+  garden.classList.add('garden-ball-scene');
+  let remaining = 2;
+  const arrived = actor => {
+    actor.position = 0;
+    actor.node.classList.add('is-at-activity');
+    if (--remaining) return;
+    updateGardenActivities();
+    speakGardenLines(gardenTalkBubbles[1], [
+      ['elisha', '자전거는 여기 세워 둘게. 공 받을래?'],
+      ['elisha', '여기야! 이번엔 조금 더 멀리 던져 볼게.'],
+      ['elisha', '잘 잡았어! 이리 와.']
+    ], 200, 4700);
+    gardenSceneTimer = setTimeout(() => {
+      garden.classList.remove('garden-ball-scene');
+      elisha.node.classList.remove('is-at-activity');
+      updateGardenActivities();
+      scheduleGardenStep(dog, 900);
+      finishGardenRides();
+    }, 15200);
+  };
+  for (const actor of [elisha, dog]) walkAcrossGarden(actor, actor.stops[0], () => arrived(actor));
 }
 function clearGardenStory() {
   gardenTalkTimers.splice(0).forEach(timer => clearTimeout(timer));
@@ -1077,7 +1107,7 @@ function syncGardenMotion() {
   if (shouldMove) gardenSceneTimer = setTimeout(gatherGardenFamily, 2000);
   else {
     clearTimeout(gardenSceneTimer);
-    garden.classList.remove('garden-together', 'garden-rides-coffee');
+    garden.classList.remove('garden-together', 'garden-rides-coffee', 'garden-ball-scene');
   }
   Object.values(gardenActors).forEach(actor => {
     if (shouldMove) {
