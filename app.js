@@ -123,7 +123,7 @@ const gardenActors = Object.fromEntries(Object.entries(gardenRoutes).map(([id, s
     stops, position: 0, visits: 0, timer: 0, speed: id === 'dog' ? 40 : 31
   }
 ]));
-const gardenSeats = { dad: [18, 33], mom: [38, 33], esther: [65, 11], elisha: [83, 11] };
+const gardenSeats = { dad: [18, 33], mom: [38, 33], esther: [75, 20], elisha: [91, 20] };
 const gardenConversations = [
   ['커피 향이 좋네!', '언니, 같이 더 높이!'],
   ['꽃향기도 참 좋다.', '하나, 둘, 발을 뻗자!'],

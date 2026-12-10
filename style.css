@@ -278,10 +278,10 @@ p, h1, h2, h3, blockquote, li { overflow-wrap: anywhere; }
 .garden-swing {
   position: absolute;
   z-index: 1;
-  left: 52%;
-  bottom: 13%;
-  width: 46%;
-  height: 36%;
+  right: 1.5%;
+  bottom: 22%;
+  width: 33%;
+  height: 24%;
   pointer-events: none;
   filter: drop-shadow(0 3px 3px #3531204a);
 }
@@ -360,7 +360,7 @@ p, h1, h2, h3, blockquote, li { overflow-wrap: anywhere; }
   animation: garden-conversation 6.4s ease infinite;
 }
 .coffee-line { --line-x: 28%; --line-bottom: 66%; }
-.swing-line { --line-x: 73%; --line-bottom: 51%; animation-delay: -3s; }
+.swing-line { --line-x: 74%; --line-bottom: 46%; animation-delay: -3s; }
 @keyframes garden-conversation {
   0%, 10%, 64%, 100% { opacity: 0; transform: translate(-50%, 4px); }
   17%, 53% { opacity: 1; transform: translate(-50%, 0); }
@@ -369,8 +369,8 @@ p, h1, h2, h3, blockquote, li { overflow-wrap: anywhere; }
 :is(.garden-together, .garden-still) :is(.swing-empty, .garden-person .garden-figure, .garden-ball, .garden-chat, .garden-spray) { visibility: hidden; }
 .garden-still .garden-dad { --garden-x: 18%; --ground: 33%; }
 .garden-still .garden-mom { --garden-x: 38%; --ground: 33%; }
-.garden-still .garden-esther { --garden-x: 65%; --ground: 11%; }
-.garden-still .garden-elisha { --garden-x: 83%; --ground: 11%; }
+.garden-still .garden-esther { --garden-x: 75%; --ground: 20%; }
+.garden-still .garden-elisha { --garden-x: 91%; --ground: 20%; }
 .garden-figure .garden-wave { display: none; }
 .garden-welcoming .garden-wave { display: block; animation: garden-wave .78s ease-in-out 4; }
 .garden-welcoming :is(.garden-dad, .garden-mom) :is(.garden-task, .garden-idle),
