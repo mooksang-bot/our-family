@@ -759,8 +759,7 @@ function renderPrayer() {
     <div class="praying-members">${members.map(({ id, name }) => {
       const done = checked(doc, period.id, id);
       return `<div class="praying-member ${done ? 'complete' : ''}"><div class="shared-avatar">${avatar(id)}${done ? '<span aria-hidden="true">✦</span>' : ''}</div>
-        <strong>${name}</strong><small>${done ? '완료' : '아직'}</small>
-        ${done ? prayerSticker(now.date, period.id, id) : ''}</div>`;
+        <strong>${name}</strong><small>${done ? '완료' : '아직'}</small></div>`;
     }).join('')}</div>
     ${total === 4 ? '<p class="all-prayed">우리 가족 모두 함께 기도했어요!</p>' : ''}
   </section>`;
