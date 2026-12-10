@@ -106,7 +106,6 @@ let memberSession = 0;
 let entranceMember = '';
 let entranceBusy = false;
 let entranceMessage = '';
-let entranceCards = '';
 let entranceAttempts = readLocal('entranceAttempts', { count: 0, until: 0 });
 let muted = readLocal('mute', false);
 let audio;
@@ -706,20 +705,21 @@ function renderEntrance() {
     writeLocal('entranceAttempts', entranceAttempts);
     entranceMessage = '';
   }
-  const markup = members.map(member => `<button type="button" class="entrance-member" data-entrance-member="${member.id}" aria-pressed="${entranceMember === member.id}">
-    ${avatar(member.id)}<span><strong>${member.name}</strong>${animalImage(animalFor(member))}</span>
-  </button>`).join('');
-  if (entranceCards !== markup) {
-    byId('entrance-members').innerHTML = markup;
-    entranceCards = markup;
-  }
-  byId('entrance-form').hidden = !entranceMember;
-  byId('entrance-label').textContent = entranceMember ? memberName(entranceMember) + ' 비밀번호' : '비밀번호';
+  byId('entrance-dialog-title').textContent = entranceMember ? memberName(entranceMember) + ' 입장' : '입장하기';
+  byId('entrance-cancel').disabled = entranceBusy;
   byId('entrance-submit').disabled = entranceBusy || remaining > 0;
   byId('entrance-submit').textContent = entranceBusy ? '확인 중…' : '입장하기';
   byId('entrance-password').disabled = entranceBusy || remaining > 0;
   const message = remaining ? `비밀번호가 달라요. ${remaining}초 뒤 다시 시도해 주세요.` : entranceMessage;
   if (byId('entrance-status').textContent !== message) byId('entrance-status').textContent = message;
+}
+function openEntrance(member, message = '') {
+  if (entranceBusy || me) return;
+  entranceMember = member;
+  entranceMessage = message;
+  byId('entrance-password').value = '';
+  renderEntrance();
+  byId('entrance-dialog').showModal();
 }
 function renderHeader() {
   const identity = byId('identity');
@@ -1407,17 +1407,22 @@ byId('logout-confirm').addEventListener('click', leaveFamily);
 byId('entrance-members').addEventListener('click', event => {
   const member = event.target.closest('[data-entrance-member]')?.dataset.entranceMember;
   if (!member || entranceBusy || me) return;
-  entranceMember = member;
-  entranceMessage = '';
-  byId('entrance-password').value = '';
   playSound('drop');
-  renderEntrance();
-  byId('entrance-password').focus();
+  openEntrance(member);
+});
+byId('entrance-dialog').addEventListener('cancel', event => {
+  if (entranceBusy) event.preventDefault();
+});
+byId('entrance-dialog').addEventListener('close', event => {
+  if (event.target.open) return;
+  byId('entrance-password').value = '';
+  entranceMember = '';
+  entranceMessage = '';
 });
 byId('entrance-form').addEventListener('submit', async event => {
   event.preventDefault();
   const member = entranceMember;
-  if (!member || me || entranceBusy || entranceAttempts.until > Date.now()) return;
+  if (!member || me || entranceBusy || !byId('entrance-dialog').open || entranceAttempts.until > Date.now()) return;
   const input = byId('entrance-password');
   const password = input.value;
   if (!password) return;
@@ -1435,6 +1440,7 @@ byId('entrance-form').addEventListener('submit', async event => {
       entranceAttempts = { count: 0, until: 0 };
       writeLocal('entranceAttempts', entranceAttempts);
       writeLocal('sessionMember', member);
+      byId('entrance-dialog').close();
       refreshSchedule();
       showPage();
       receiveStickers();
@@ -1457,9 +1463,9 @@ byId('entrance-form').addEventListener('submit', async event => {
     entranceMessage = '공유 저장소에 연결하지 못했어요. 다시 시도해 주세요.';
   } finally {
     entranceBusy = false;
-    if (!me) {
+    if (!me && byId('entrance-dialog').open) {
       renderEntrance();
-      input.focus();
+      if (!input.disabled) input.focus();
     }
   }
 });
@@ -1704,9 +1710,7 @@ byId('dad-password-form').addEventListener('submit', event => {
       return;
     }
     leaveFamily();
-    entranceMember = 'dad';
-    entranceMessage = '아빠 비밀번호는 바뀌었어요. 새 비밀번호로 다시 입장해 주세요.';
-    renderEntrance();
+    openEntrance('dad', '아빠 비밀번호는 바뀌었어요. 새 비밀번호로 다시 입장해 주세요.');
   });
 });
 byId('admin-password-form').addEventListener('submit', event => {
