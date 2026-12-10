@@ -1029,6 +1029,7 @@ function gatherGardenFamily() {
   }
   garden.dataset.sisterActivity = gardenStories[gardenStory].sisters;
   const seats = Object.entries(gardenSeatPositions());
+  if (garden.dataset.sisterActivity === 'badminton') seats.push(['dog', [56, 13]]);
   const parentsSeated = garden.classList.contains('garden-rides-coffee');
   let remaining = seats.length;
   const arrived = () => {

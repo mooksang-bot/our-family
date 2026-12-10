@@ -80,6 +80,8 @@ p, h1, h2, h3, blockquote, li { overflow-wrap: anywhere; }
 }
 .entrance-garden {
   --garden-chat-time: 6s;
+  --garden-rally-cycle: 3.5s;
+  --garden-rally-rounds: 3;
   --garden-coffee-left: 10%;
   --garden-coffee-width: 36%;
   --garden-coffee-height: 24%;
@@ -494,7 +496,7 @@ p, h1, h2, h3, blockquote, li { overflow-wrap: anywhere; }
   inset: 0;
   background: url("assets/garden/sisters-badminton.webp") left bottom / 200% 100% no-repeat;
   filter: drop-shadow(0 2px 2px #35312055);
-  animation: garden-two-poses 3.5s steps(1, end) 3 both;
+  animation: garden-two-poses var(--garden-rally-cycle) steps(1, end) var(--garden-rally-rounds) both;
 }
 .garden-shuttle {
   position: absolute;
@@ -503,7 +505,7 @@ p, h1, h2, h3, blockquote, li { overflow-wrap: anywhere; }
   width: clamp(9px, 2.4vw, 18px);
   aspect-ratio: 1;
   filter: drop-shadow(0 1px 2px #56332380);
-  animation: garden-shuttle-flight 3.5s linear 3 both;
+  animation: garden-shuttle-flight var(--garden-rally-cycle) linear var(--garden-rally-rounds) both;
 }
 .garden-shuttle::before, .garden-shuttle::after {
   content: "";
@@ -528,6 +530,29 @@ p, h1, h2, h3, blockquote, li { overflow-wrap: anywhere; }
   62% { left: 54%; bottom: 98%; rotate: 48deg; }
   88% { left: 44%; bottom: 96%; rotate: -49deg; }
 }
+.garden-together[data-sister-activity="badminton"] .garden-dog {
+  z-index: 5;
+  animation: garden-dog-chase var(--garden-rally-cycle) linear var(--garden-rally-rounds) both;
+}
+.garden-together[data-sister-activity="badminton"] .garden-dog .garden-idle { visibility: hidden; }
+.garden-together[data-sister-activity="badminton"] .garden-dog .garden-walk {
+  opacity: 1;
+  transform: none;
+  animation: garden-stride 400ms steps(1, end) infinite,
+    garden-dog-turn var(--garden-rally-cycle) steps(1, end) var(--garden-rally-rounds) both,
+    garden-dog-bound 400ms ease-in-out infinite;
+}
+@keyframes garden-dog-chase {
+  0%, 100% { left: var(--garden-x); bottom: var(--ground); }
+  7% { left: 57%; bottom: 13%; }
+  27% { left: 65%; bottom: 16%; }
+  48% { left: 74%; bottom: 15%; }
+  56% { left: 76%; bottom: 14%; }
+  72% { left: 69%; bottom: 17%; }
+  89% { left: 61%; bottom: 15%; }
+}
+@keyframes garden-dog-turn { 0% { scale: -1 1; } 56%, 100% { scale: 1 1; } }
+@keyframes garden-dog-bound { 45% { translate: 0 -6%; } }
 .garden-bubbles i {
   position: absolute;
   left: var(--bubble-x);
