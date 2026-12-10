@@ -199,7 +199,7 @@ p, h1, h2, h3, blockquote, li { overflow-wrap: anywhere; }
 .garden-esther { --garden-x: 61%; --ground: 31%; --actor-height: 28%; --garden-layer: 3; --garden-steps: url("assets/garden/esther-walk.webp"); }
 .garden-elisha { --garden-x: 81%; --ground: 12%; --garden-layer: 5; --actor-width: 21%; --actor-height: 27%; --garden-steps: url("assets/garden/elisha-walk.webp"); }
 .garden-dad .garden-figure { inset-inline: -13%; }
-.garden-figure :is(.garden-task, .garden-receive) { display: none; }
+.garden-figure :is(.garden-task, .garden-receive, .garden-pet-dog) { display: none; }
 .is-at-activity .garden-task { display: block; }
 .is-at-activity .garden-task + .garden-idle { display: none; }
 .garden-dad .garden-task { animation: garden-water 3.8s ease-in-out infinite; }
@@ -395,11 +395,34 @@ p, h1, h2, h3, blockquote, li { overflow-wrap: anywhere; }
 [data-ball-fetch] .garden-dog .garden-idle { visibility: hidden; }
 [data-ball-fetch] .garden-dog .garden-walk { opacity: 1; }
 [data-ball-fetch="pickup"] .garden-dog .garden-walk { animation: garden-ball-pickup 400ms ease-in-out both; }
-:is([data-ball-fetch="carry"], [data-ball-fetch="returned"]) .garden-ball { visibility: hidden; }
-:is([data-ball-fetch="carry"], [data-ball-fetch="returned"]) .garden-elisha .garden-task { display: none; }
+:is([data-ball-fetch="carry"], [data-ball-fetch="returned"], [data-ball-fetch="petting"]) .garden-ball { visibility: hidden; }
+:is([data-ball-fetch="carry"], [data-ball-fetch="returned"], [data-ball-fetch="petting"]) .garden-elisha .garden-task { display: none; }
 :is([data-ball-fetch="carry"], [data-ball-fetch="returned"]) .garden-elisha .garden-receive { display: block; }
 [data-ball-fetch="carry"] .garden-carried-ball,
 [data-ball-fetch="returned"] .garden-received-ball { display: block; }
+[data-ball-fetch="petting"] .garden-pet-dog {
+  display: block;
+  animation: garden-pet-dog 820ms ease-in-out 2 both;
+}
+[data-ball-fetch="petting"] .garden-dog .garden-walk {
+  transform-origin: 66% bottom;
+  animation: garden-dog-lean 820ms ease-in-out 2 both;
+}
+[data-ball-fetch="petting"] .garden-received-ball {
+  display: block;
+  animation: garden-set-ball-down 350ms ease-in both;
+}
+@keyframes garden-pet-dog {
+  0%, 100% { transform: none; }
+  36%, 60% { transform: translateX(-5%) rotate(-2deg); }
+}
+@keyframes garden-dog-lean {
+  0%, 100% { transform: scaleX(-1); }
+  42%, 70% { transform: scaleX(-1) rotate(5deg); }
+}
+@keyframes garden-set-ball-down {
+  to { left: 18%; bottom: 0; }
+}
 @keyframes garden-ball-flight {
   0% { left: 71%; bottom: 24%; }
   26% { left: 63%; bottom: 29%; }

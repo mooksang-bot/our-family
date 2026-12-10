@@ -1009,7 +1009,10 @@ function fetchGardenBall(onReturn) {
         walkAcrossGarden(dog, [elishaX - 15, elishaY + 2], () => {
           garden.dataset.ballFetch = 'returned';
           speakGardenLines(gardenTalkBubbles[1], [['elisha', '공 가져다줘서 고마워!']], 0, 1900);
-          gardenSceneTimer = setTimeout(onReturn, 2100);
+          gardenSceneTimer = setTimeout(() => {
+            garden.dataset.ballFetch = 'petting';
+            gardenSceneTimer = setTimeout(onReturn, 1740);
+          }, 750);
         });
       }, 400);
     });
