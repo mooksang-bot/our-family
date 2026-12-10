@@ -115,18 +115,18 @@ const gardenRoutes = {
   mom: [[37, 31], [30, 36], [43, 36], [36, 25]],
   esther: [[61, 31], [72, 36], [55, 38], [63, 24]],
   elisha: [[81, 12], [72, 7], [84, 20], [67, 15]],
-  dog: [[60, 9], [78, 6], [53, 5], [32, 6], [26, 16], [41, 26], [49, 14]]
+  dog: [[60, 9], [78, 6], [53, 5], [32, 6], [26, 16], [41, 26], [49, 14]],
+  cat: [[87, 46], [73, 47], [62, 52], [38, 45], [46, 34], [62, 38]]
 };
 const gardenActors = Object.fromEntries(Object.entries(gardenRoutes).map(([id, stops]) => [
   id, {
-    node: id === 'dog' ? byId('garden-dog') : garden.querySelector('[data-entrance-member="' + id + '"]'),
-    stops, position: 0, visits: 0, timer: 0, speed: id === 'dog' ? 40 : 31
+    node: garden.querySelector('[data-entrance-member="' + id + '"]') ?? byId('garden-' + id),
+    stops, position: 0, visits: 0, timer: 0, speed: { dog: 40, cat: 28 }[id] ?? 31
   }
 ]));
-const gardenSeats = { dad: [18, 33], mom: [38, 33], esther: [75, 20], elisha: [91, 20] };
 const gardenRides = {
   esther: {
-    route: [[85, 53], [69, 56], [54, 50], [44, 42], [48, 32], [54, 34], [56, 46], [68, 53]],
+    route: [[56, 52], [41, 53], [31, 46], [34, 36], [44, 30], [54, 35], [59, 43], [61, 49]],
     speed: 46,
     label: '고양이를 타고 산책하는 에스더'
   },
@@ -144,6 +144,7 @@ let gardenMoving = false;
 let gardenGathering = false;
 let gardenSceneTimer = 0;
 let gardenConversation = 0;
+let rideCoffeeWaiters;
 let entranceAttempts = readLocal('entranceAttempts', { count: 0, until: 0 });
 let muted = readLocal('mute', false);
 let audio;
@@ -818,6 +819,44 @@ function walkAcrossGarden(actor, [x, y], onArrival) {
     onArrival();
   }, duration);
 }
+function gardenSeatPositions() {
+  const layout = getComputedStyle(garden);
+  const coordinate = name => parseFloat(layout.getPropertyValue('--garden-' + name));
+  const coffee = coordinate('coffee-y');
+  const swing = coordinate('swing-y');
+  return {
+    dad: [coordinate('dad-seat'), coffee], mom: [coordinate('mom-seat'), coffee],
+    esther: [coordinate('esther-seat'), swing], elisha: [coordinate('elisha-seat'), swing]
+  };
+}
+function seatParentsForRide(onArrival) {
+  if (garden.classList.contains('garden-rides-coffee')) {
+    onArrival();
+    return;
+  }
+  if (rideCoffeeWaiters) {
+    rideCoffeeWaiters.push(onArrival);
+    return;
+  }
+  rideCoffeeWaiters = [onArrival];
+  const seats = gardenSeatPositions();
+  let remaining = 2;
+  const arrived = () => {
+    remaining -= 1;
+    if (remaining) return;
+    byId('garden-coffee-line').textContent = '커피 마시며 아이들을 볼까?';
+    garden.classList.add('garden-rides-coffee');
+    const waiters = rideCoffeeWaiters;
+    rideCoffeeWaiters = undefined;
+    waiters.forEach(ready => ready());
+  };
+  for (const id of ['dad', 'mom']) walkAcrossGarden(gardenActors[id], seats[id], arrived);
+}
+function finishRideCoffee() {
+  if (gardenGathering || Object.values(gardenActors).some(actor => actor.riding)) return;
+  garden.classList.remove('garden-rides-coffee');
+  for (const id of ['dad', 'mom']) moveGardenActor(gardenActors[id], 0);
+}
 function gardenRidePoints(ride, direction) {
   if (!ride.route) {
     const { center: [cx, cy], radius: [rx, ry], angle } = ride;
@@ -860,10 +899,14 @@ function startGardenRide(actor) {
   });
   actor.riding = true;
   const start = points[0];
-  walkAcrossGarden(actor, [start.x, start.y], () => {
+  const catRide = actor === gardenActors.esther;
+  let remaining = catRide ? 3 : 2;
+  const arrived = () => {
+    remaining -= 1;
+    if (remaining) return;
     actor.node.classList.add('is-riding');
     actor.node.setAttribute('aria-label', label + ' · 입장');
-    if (actor === gardenActors.esther) garden.classList.add('garden-cat-riding');
+    if (catRide) garden.classList.add('garden-cat-riding');
     const duration = Math.min(14000, Math.max(5800, Math.round(distance / speed * 1000)));
     const options = { duration, fill: 'forwards', easing: 'cubic-bezier(.16, .03, .84, .97)' };
     // 이동 거리에 비례해 시간을 배정해 곡선 구간에서도 급하게 움직이지 않는다.
@@ -873,10 +916,16 @@ function startGardenRide(actor) {
     ];
     actor.timer = setTimeout(() => {
       stopGardenRide(actor);
+      if (catRide) scheduleGardenStep(gardenActors.cat, 450);
+      finishRideCoffee();
       actor.nextRideAt = performance.now() + 13000 + Math.random() * 6500;
       moveGardenActor(actor, 0);
     }, duration);
-  });
+  };
+  const mount = [start.x, start.y];
+  if (catRide) walkAcrossGarden(gardenActors.cat, mount, arrived);
+  walkAcrossGarden(actor, mount, arrived);
+  seatParentsForRide(arrived);
 }
 function stopGardenRide(actor) {
   if (!actor.riding) return;
@@ -899,13 +948,15 @@ function gatherGardenFamily() {
     gardenSceneTimer = setTimeout(gatherGardenFamily, 1000);
     return;
   }
-  const seats = Object.entries(gardenSeats);
+  const seats = Object.entries(gardenSeatPositions());
+  const parentsSeated = garden.classList.contains('garden-rides-coffee');
   let remaining = seats.length;
   const arrived = () => {
     remaining -= 1;
     if (remaining) return;
     showGardenConversation();
     garden.classList.add('garden-together');
+    garden.classList.remove('garden-rides-coffee');
     gardenSceneTimer = setTimeout(() => {
       garden.classList.remove('garden-together');
       gardenGathering = false;
@@ -913,7 +964,10 @@ function gatherGardenFamily() {
       gardenSceneTimer = setTimeout(gatherGardenFamily, 23000);
     }, 10500);
   };
-  for (const [id, seat] of seats) walkAcrossGarden(gardenActors[id], seat, arrived);
+  for (const [id, seat] of seats) {
+    if (parentsSeated && (id === 'dad' || id === 'mom')) arrived();
+    else walkAcrossGarden(gardenActors[id], seat, arrived);
+  }
 }
 function syncGardenMotion() {
   const available = !me && !document.hidden && byId('garden-welcome').hidden;
@@ -927,12 +981,15 @@ function syncGardenMotion() {
   else {
     clearTimeout(gardenSceneTimer);
     gardenGathering = false;
-    garden.classList.remove('garden-together');
+    rideCoffeeWaiters = undefined;
+    garden.classList.remove('garden-together', 'garden-rides-coffee');
   }
   Object.values(gardenActors).forEach((actor, index) => {
     if (shouldMove) {
       if (actor.ride) actor.nextRideAt = performance.now();
-      scheduleGardenStep(actor, actor === gardenActors.dog ? 3000 : 2600 + index * 950 + Math.random() * 650);
+      const delay = actor === gardenActors.cat ? 850
+        : actor === gardenActors.dog ? 3000 : 2600 + index * 950 + Math.random() * 650;
+      scheduleGardenStep(actor, delay);
       return;
     }
     clearTimeout(actor.timer);
