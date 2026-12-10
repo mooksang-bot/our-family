@@ -102,6 +102,8 @@ if (!members.some(member => member.id === me)) me = '';
 let muted = readLocal('mute', false);
 let audio;
 let raceMusic;
+let animalMusic;
+let animalMelody;
 let noticeTimer;
 let cheerTimer;
 let photoOwner;
@@ -326,6 +328,54 @@ function playSound(kind) {
     }
   } catch { /* 소리를 재생할 수 없어도 기록은 계속한다. */ }
 }
+function makeAnimalMelody(context) {
+  const beat = .28;
+  const rate = context.sampleRate;
+  const buffer = context.createBuffer(1, Math.round(16 * beat * rate), rate);
+  const samples = buffer.getChannelData(0);
+  const tune = [
+    [76, 0], [79, 1], [81, 1.5], [79, 2.5], [74, 3.5],
+    [76, 4], [72, 5], [69, 6], [72, 7], [74, 7.5],
+    [77, 8], [81, 9], [84, 9.5], [83, 10.5], [79, 11.5],
+    [76, 12], [74, 13], [72, 14]
+  ];
+  const bass = [[48, 0], [45, 4], [53, 8], [48, 12]];
+  for (const [part, volume] of [[tune, .12], [bass, .05]]) {
+    for (const [pitch, offset] of part) {
+      const start = Math.round(offset * beat * rate);
+      const length = Math.min(Math.round(.51 * rate), samples.length - start);
+      const frequency = 440 * 2 ** ((pitch - 69) / 12);
+      for (let index = 0; index < length; index += 1) {
+        const time = index / rate;
+        const phase = 2 * Math.PI * frequency * time;
+        const edge = Math.min(time / .007, (length - 1 - index) / (.07 * rate), 1);
+        samples[start + index] += volume * edge * (Math.sin(phase) * Math.exp(-8 * time) +
+          .23 * Math.sin(phase * 3.01) * Math.exp(-22 * time));
+      }
+    }
+  }
+  return buffer;
+}
+function stopAnimalMusic() {
+  if (!animalMusic) return;
+  animalMusic.stop();
+  animalMusic.disconnect();
+  animalMusic = null;
+}
+function playAnimalMusic() {
+  stopAnimalMusic();
+  try {
+    const context = soundContext();
+    if (!context) return;
+    animalMelody ??= makeAnimalMelody(context);
+    const source = context.createBufferSource();
+    source.buffer = animalMelody;
+    source.loop = true;
+    source.connect(context.destination);
+    source.start();
+    animalMusic = source;
+  } catch { /* 소리를 재생할 수 없어도 캐릭터를 고를 수 있어요. */ }
+}
 function stopRaceMusic() {
   if (!raceMusic) return;
   const { bus, notes } = raceMusic;
@@ -504,19 +554,53 @@ function diaryAnswers() {
     <p>${escapeHTML(answer.text)}</p>
   </li>`).join('')}</ul>` : '<p class="empty">올해 기록한 기도 응답이 아직 없어요.</p>';
 }
+function thanksRow({ id, name }, text, mine = false) {
+  return `<li class="thanks-row">
+    ${avatar(id)}
+    <div><strong>${name}</strong>
+      ${mine ? '<small class="thanks-confirmation">오늘 감사를 남겼어요 ✨</small>' : ''}
+      ${text ? `<p>${escapeHTML(text)}</p>` : '<p class="thanks-missing">아직 안 썼어요</p>'}
+    </div>
+  </li>`;
+}
+function renderThanksHistory(store) {
+  const history = new Map();
+  for (const [key, entry] of store) {
+    const match = /^(\d{4}-\d{2}-\d{2})_(dad|mom|esther|elisha)$/.exec(key);
+    if (!match || match[1] >= now.date || !Number.isFinite(utcDate(match[1]).getTime()) || !entry?.text) continue;
+    const [, date, member] = match;
+    if (!history.has(date)) history.set(date, new Map());
+    history.get(date).set(member, entry.text);
+  }
+  byId('more-thanks-list').innerHTML = history.size ? [...history].sort(([a], [b]) => b.localeCompare(a)).map(([date, entries]) => `
+    <div class="thanks-day">
+      <h4><time datetime="${date}">${date.slice(0, 4)}년 ${dateText(date)}</time></h4>
+      <ul class="family-list">${members.filter(({ id }) => entries.has(id)).map(member => thanksRow(member, entries.get(member.id))).join('')}</ul>
+    </div>`).join('') : '<p class="empty">지난 감사 기록이 아직 없어요.</p>';
+}
 function renderThanks() {
   const store = records('thanks');
-  const entries = members.map(({ id, name }) => ({ name, text: store.get(now.date + '_' + id)?.text })).filter(entry => entry.text);
-  const markup = entries.length ? `<ul class="family-list">${entries.map(({ name, text }) =>
-    `<li><strong>${name}</strong><p>${escapeHTML(text)}</p></li>`).join('')}</ul>`
-    : '<p class="empty">아직 올라온 감사 한 줄이 없어요.</p>';
-  byId('home-thanks').innerHTML = markup;
-  byId('more-thanks-list').innerHTML = markup;
-  const done = me && store.has(now.date + '_' + me);
-  document.querySelectorAll('[data-open-thanks]').forEach(button => {
-    button.disabled = Boolean(done) || now.hour < periods.at(-1).hour;
-    button.textContent = done ? '작성 완료' : now.hour < periods.at(-1).hour ? '18시에 열려요' : '한 줄 쓰기';
-  });
+  const ownKey = now.date + '_' + me;
+  const mine = me && confirmed.thanks.get(ownKey)?.text;
+  const form = byId('thanks-form');
+  const wasWriting = !form.hidden;
+  form.hidden = Boolean(mine);
+  byId('thanks-receipt').hidden = !mine;
+  byId('thanks-receipt-text').textContent = mine || '';
+  if (mine && wasWriting && byId('thanks-dialog').open) byId('thanks-done').focus();
+  for (const button of document.querySelectorAll('[data-open-thanks]')) {
+    button.hidden = Boolean(mine);
+    button.disabled = Boolean(me && busy('thanks', ownKey));
+  }
+  if (page === 'family') {
+    byId('home-thanks').innerHTML = `<ul class="family-list">${members.map(member =>
+      thanksRow(member, store.get(now.date + '_' + member.id)?.text, member.id === me && Boolean(mine))
+    ).join('')}</ul>`;
+  } else if (page === 'more') {
+    byId('more-thanks-today').hidden = !mine;
+    byId('more-thanks-text').textContent = mine || '';
+    renderThanksHistory(store);
+  }
 }
 function validEventDate(month, day) {
   if (!Number.isInteger(month) || !Number.isInteger(day) || month < 1 || month > 12 || day < 1) return false;
@@ -1036,10 +1120,11 @@ function openAnimal(id) {
   animalOwner = id;
   byId('animal-title').textContent = member.name + '의 캐릭터';
   byId('animal-options').innerHTML = Object.entries(animals).map(([animal, name]) => `
-    <button class="identity-option" type="button" data-animal="${animal}" aria-pressed="${animal === selected}">
+    <button class="identity-option animal-option" type="button" data-animal="${animal}" aria-pressed="${animal === selected}">
       ${animalImage(animal)}<strong>${name}</strong>
     </button>`).join('');
   byId('animal-dialog').showModal();
+  playAnimalMusic();
 }
 function openTopic(id) {
   const old = id ? records('topics').get(id) : null;
@@ -1079,7 +1164,6 @@ function openAnswer(id) {
 }
 function openThanks() {
   refreshSchedule();
-  if (now.hour < periods.at(-1).hour) return;
   if (!me) { openIdentity(); return; }
   if (records('thanks').has(now.date + '_' + me)) return;
   byId('thanks-text').value = '';
@@ -1174,7 +1258,9 @@ byId('sound').addEventListener('click', () => {
   if (muted) {
     stickerSoundPending = false;
     stopRaceMusic();
+    stopAnimalMusic();
   }
+  else if (byId('animal-dialog').open) playAnimalMusic();
   else if (page === 'records') playRaceMusic();
   else playSound('drop');
 });
@@ -1232,19 +1318,15 @@ byId('answer-form').addEventListener('submit', event => {
 });
 byId('thanks-form').addEventListener('submit', event => {
   event.preventDefault();
-  const { date, hour } = seoulNow();
+  refreshSchedule();
+  const date = now.date;
   const member = me;
   const id = date + '_' + member;
   const text = byId('thanks-text').value.trim();
-  if (!member || hour < periods.at(-1).hour || !text || text.length > 100) return;
+  if (!member || !text || text.length > 100 || records('thanks').has(id)) return;
   void saveFromForm(event.target, async () => {
-    if (await existingSharedRecord('thanks', id)) {
-      announce('오늘 감사 한 줄을 이미 썼어요.');
-      byId('thanks-dialog').close();
-      return;
-    }
+    if (await existingSharedRecord('thanks', id)) return;
     if (await saveChange('thanks', id, { date, member, text, at: Date.now() })) {
-      byId('thanks-dialog').close();
       if (!celebrateRankChange()) celebrate('감사 한 줄을 저장했어요! 보너스 +1점 ✨');
     }
   });
@@ -1343,14 +1425,27 @@ byId('animal-options').addEventListener('click', async event => {
   const choice = event.target.closest('[data-animal]');
   const id = animalOwner;
   if (!choice || busy('members', id)) return;
-  const options = byId('animal-options').querySelectorAll('button');
-  options.forEach(button => { button.disabled = true; });
+  const options = [...byId('animal-options').querySelectorAll('[data-animal]')];
+  const previous = options.find(button => button.getAttribute('aria-pressed') === 'true');
+  playSound('drop');
+  options.forEach(button => {
+    button.classList.remove('animal-picked');
+    button.setAttribute('aria-pressed', String(button === choice));
+  });
+  // 같은 캐릭터를 다시 눌러도 반짝임과 점프를 처음부터 재생해요.
+  void choice.offsetWidth;
+  choice.classList.add('animal-picked');
+  if (choice === previous) return;
   const saved = await saveChange('members', id, { animal: choice.dataset.animal }, { patch: true });
-  options.forEach(button => { button.disabled = false; });
-  if (saved) {
-    if (animalOwner === id) byId('animal-dialog').close();
-    announce(memberName(id) + '의 캐릭터를 저장했어요.');
+  if (saved) announce(memberName(id) + '의 캐릭터를 저장했어요.');
+  else if (choice.isConnected) {
+    choice.classList.remove('animal-picked');
+    choice.setAttribute('aria-pressed', 'false');
+    previous?.setAttribute('aria-pressed', 'true');
   }
+});
+byId('animal-dialog').addEventListener('close', event => {
+  if (!event.currentTarget.open) stopAnimalMusic();
 });
 byId('edit-prizes').addEventListener('click', () => {
   if (!canEditPrizes() || busy('prizes', 'config')) return;
@@ -1534,6 +1629,7 @@ document.addEventListener('visibilitychange', () => {
 setInterval(refreshSchedule, 5000);
 window.addEventListener('pageshow', refreshPublishedApp);
 window.addEventListener('pagehide', stopRaceMusic);
+window.addEventListener('pagehide', stopAnimalMusic);
 document.addEventListener('visibilitychange', refreshPublishedApp);
 document.querySelectorAll('dialog').forEach(dialog => dialog.addEventListener('close', refreshPublishedApp));
 if (appVersion) setInterval(refreshPublishedApp, 30000);

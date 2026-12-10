@@ -369,6 +369,26 @@ dialog h2 { margin-bottom: 10px; }
 .race-runner .costume { animation: race-bounce .42s ease-in-out infinite; transform-origin: center bottom; }
 .race-lane:nth-child(even) .costume { animation-delay: -.24s; }
 .animal-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; }
+.animal-option { position: relative; }
+.animal-option[aria-pressed="true"] {
+  border-color: #b97c16;
+  background: radial-gradient(ellipse at 50% 31%, #fff9df, #ffedba);
+  box-shadow: inset 0 0 0 1px #f1c65f, 0 0 9px #e2a92b70;
+  animation: animal-sheen 2.8s ease-in-out infinite;
+}
+.animal-option::before, .animal-option::after {
+  position: absolute;
+  top: 16%;
+  color: #b97c16;
+  text-shadow: 0 0 8px #ffdc66;
+  opacity: 0;
+  pointer-events: none;
+}
+.animal-option::before { content: "✦" / ""; left: 16%; }
+.animal-option::after { content: "✧" / ""; right: 14%; top: 28%; }
+.animal-picked .animal-image { animation: animal-option-hop .48s ease-out; }
+.animal-picked::before, .animal-picked::after { animation: animal-spark .7s ease-out both; }
+.animal-picked::after { animation-delay: .09s; }
 
 .race-panel {
   position: relative;
@@ -637,6 +657,18 @@ dialog h2 { margin-bottom: 10px; }
 .family-list, .sticker-records { list-style: none; margin: 8px 0 0; padding: 0; }
 .family-list > li, .sticker-records > li { padding: 7px 0; border-top: 1px solid var(--line); }
 .family-list p { white-space: pre-wrap; }
+.thanks-row { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 9px; align-items: start; }
+.thanks-row .avatar { width: 40px; height: 40px; }
+.thanks-row .thanks-missing { color: var(--muted); font-size: .85rem; }
+.thanks-confirmation { display: block; color: #855009; font-weight: 800; }
+.thanks-receipt { margin-top: 8px; padding: 10px; border: 1px solid #ebc981; border-radius: 12px; background: #fff4d8; }
+.thanks-receipt strong { color: #70451c; }
+.thanks-receipt p { margin-top: 4px; white-space: pre-wrap; }
+.thanks-receipt button { margin-top: 8px; }
+.thanks-history-title { margin-top: 16px; }
+.thanks-day { margin-top: 10px; }
+.thanks-day h4 { margin: 0; color: var(--muted); font-size: .83rem; }
+.thanks-day .family-list { margin-top: 3px; }
 .event-list-item, .sticker-records > li { display: flex; justify-content: space-between; align-items: center; gap: 7px; }
 .event-list-item > span { min-width: 0; }
 .extra-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
@@ -706,6 +738,18 @@ dialog h2 { margin-bottom: 10px; }
   20% { opacity: 1; }
   75% { opacity: 1; }
   to { opacity: 0; transform: translate(-50%, -34vh) scale(1.13); }
+}
+@keyframes animal-sheen {
+  50% { box-shadow: inset 0 0 0 1px #ffd472, 0 0 14px #e2a92b98; }
+}
+@keyframes animal-option-hop {
+  35% { transform: translateY(-8px) scale(1.08); }
+  70% { transform: translateY(1px) scale(1.04, .95); }
+}
+@keyframes animal-spark {
+  from { opacity: 0; transform: translateY(5px) scale(.4); }
+  32% { opacity: 1; transform: translateY(-1px) scale(1.2); }
+  to { opacity: 0; transform: translateY(-10px) scale(.7); }
 }
 @keyframes rainbow { to { background-position: 150% 0; } }
 @keyframes sweep { 0%, 18% { background-position: 130% 0; } 58%, 100% { background-position: -35% 0; } }
