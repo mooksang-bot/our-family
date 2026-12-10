@@ -81,7 +81,7 @@ p, h1, h2, h3, blockquote, li { overflow-wrap: anywhere; }
 .entrance-garden {
   --garden-chat-time: 6s;
   --garden-rally-cycle: 3.5s;
-  --garden-rally-rounds: 3;
+  --garden-rally-rounds: 6;
   --garden-coffee-left: 10%;
   --garden-coffee-width: 36%;
   --garden-coffee-height: 24%;
@@ -198,7 +198,7 @@ p, h1, h2, h3, blockquote, li { overflow-wrap: anywhere; }
 .garden-esther { --garden-x: 61%; --ground: 31%; --actor-height: 28%; --garden-layer: 3; --garden-steps: url("assets/garden/esther-walk.webp"); }
 .garden-elisha { --garden-x: 81%; --ground: 12%; --garden-layer: 5; --actor-width: 21%; --actor-height: 27%; --garden-steps: url("assets/garden/elisha-walk.webp"); }
 .garden-dad .garden-figure { inset-inline: -13%; }
-.garden-figure .garden-task { display: none; }
+.garden-figure :is(.garden-task, .garden-receive) { display: none; }
 .is-at-activity .garden-task { display: block; }
 .is-at-activity .garden-task + .garden-idle { display: none; }
 .garden-dad .garden-task { animation: garden-water 3.8s ease-in-out infinite; }
@@ -406,12 +406,12 @@ p, h1, h2, h3, blockquote, li { overflow-wrap: anywhere; }
 .coffee-sips, .coffee-book { position: absolute; inset: 0; width: 100%; height: 100%; }
 .coffee-sips {
   background: url("assets/garden/coffee-parents.webp") left bottom / 200% 100% no-repeat;
-  animation: garden-two-poses 6.4s steps(1, end) both, garden-sips-visibility 10.5s linear forwards;
+  animation: garden-two-poses 6.4s steps(1, end) 2 both, garden-sips-visibility 21s linear forwards;
 }
 .coffee-book {
   object-fit: fill;
   opacity: 0;
-  animation: garden-book-visibility 10.5s linear forwards;
+  animation: garden-book-visibility 21s linear forwards;
 }
 .garden-album {
   display: none;
@@ -498,25 +498,26 @@ p, h1, h2, h3, blockquote, li { overflow-wrap: anywhere; }
   filter: drop-shadow(0 2px 2px #35312055);
   animation: garden-two-poses var(--garden-rally-cycle) steps(1, end) var(--garden-rally-rounds) both;
 }
-.garden-shuttle {
+:is(.garden-shuttle, .garden-carried-shuttle, .garden-received-shuttle) {
   position: absolute;
-  left: 50%;
-  bottom: 87%;
   width: clamp(9px, 2.4vw, 18px);
   aspect-ratio: 1;
   filter: drop-shadow(0 1px 2px #56332380);
+}
+.garden-shuttle {
   animation: garden-shuttle-flight var(--garden-rally-cycle) linear var(--garden-rally-rounds) both;
 }
-.garden-shuttle::before, .garden-shuttle::after {
+:is(.garden-shuttle, .garden-carried-shuttle, .garden-received-shuttle)::before,
+:is(.garden-shuttle, .garden-carried-shuttle, .garden-received-shuttle)::after {
   content: "";
   position: absolute;
 }
-.garden-shuttle::before {
+:is(.garden-shuttle, .garden-carried-shuttle, .garden-received-shuttle)::before {
   inset: 0 12% 31%;
   clip-path: polygon(0 0, 100% 0, 71% 100%, 29% 100%);
   background: repeating-linear-gradient(90deg, #fdfbf0 0 24%, #d7d9cf 24% 32%);
 }
-.garden-shuttle::after {
+:is(.garden-shuttle, .garden-carried-shuttle, .garden-received-shuttle)::after {
   inset: 61% 30% 0;
   border-radius: 20% 20% 48% 48%;
   background: #edbd67;
@@ -530,12 +531,12 @@ p, h1, h2, h3, blockquote, li { overflow-wrap: anywhere; }
   62% { left: 54%; bottom: 98%; rotate: 48deg; }
   88% { left: 44%; bottom: 96%; rotate: -49deg; }
 }
-.garden-together[data-sister-activity="badminton"] .garden-dog {
+.garden-together[data-sister-activity="badminton"]:not([data-dog-fetch]) .garden-dog {
   z-index: 5;
   animation: garden-dog-chase var(--garden-rally-cycle) linear var(--garden-rally-rounds) both;
 }
-.garden-together[data-sister-activity="badminton"] .garden-dog .garden-idle { visibility: hidden; }
-.garden-together[data-sister-activity="badminton"] .garden-dog .garden-walk {
+.garden-together[data-sister-activity="badminton"]:not([data-dog-fetch]) .garden-dog .garden-idle { visibility: hidden; }
+.garden-together[data-sister-activity="badminton"]:not([data-dog-fetch]) .garden-dog .garden-walk {
   opacity: 1;
   transform: none;
   animation: garden-stride 400ms steps(1, end) infinite,
@@ -553,6 +554,31 @@ p, h1, h2, h3, blockquote, li { overflow-wrap: anywhere; }
 }
 @keyframes garden-dog-turn { 0% { scale: -1 1; } 56%, 100% { scale: 1 1; } }
 @keyframes garden-dog-bound { 45% { translate: 0 -6%; } }
+[data-dog-fetch] .garden-badminton-art { visibility: hidden; }
+[data-dog-fetch] .garden-elisha :is(.garden-idle, .garden-task),
+[data-dog-fetch] .garden-dog .garden-idle { visibility: hidden; }
+[data-dog-fetch] .garden-elisha .garden-receive { display: block; }
+[data-dog-fetch] .garden-dog .garden-walk { opacity: 1; transform: scaleX(-1); }
+[data-dog-fetch="drop"] .garden-shuttle { animation: garden-shuttle-drop 680ms ease-in both; }
+[data-dog-fetch="pickup"] .garden-shuttle { left: 38%; bottom: -61%; rotate: 76deg; animation: none; }
+[data-dog-fetch="pickup"] .garden-dog .garden-walk { animation: garden-dog-pickup 440ms ease-in-out both; }
+[data-dog-fetch="carry"] .garden-shuttle,
+[data-dog-fetch="delivered"] .garden-shuttle { visibility: hidden; }
+.garden-carried-shuttle, .garden-received-shuttle { display: none; }
+.garden-carried-shuttle { left: 14%; bottom: 49%; rotate: 82deg; }
+.garden-received-shuttle { left: 3%; bottom: 29%; rotate: 70deg; }
+[data-dog-fetch="carry"] .garden-carried-shuttle,
+[data-dog-fetch="delivered"] .garden-received-shuttle { display: block; }
+@keyframes garden-shuttle-drop {
+  0% { left: 38%; bottom: 78%; rotate: -50deg; }
+  78% { bottom: -61%; rotate: 60deg; }
+  88% { bottom: -54%; rotate: 70deg; }
+  100% { left: 38%; bottom: -61%; rotate: 76deg; }
+}
+@keyframes garden-dog-pickup {
+  58% { transform: scaleX(-1) rotate(23deg) translateY(24%); }
+  100% { transform: scaleX(-1); }
+}
 .garden-bubbles i {
   position: absolute;
   left: var(--bubble-x);
@@ -580,6 +606,7 @@ p, h1, h2, h3, blockquote, li { overflow-wrap: anywhere; }
 }
 :is(.garden-together, .garden-still) .garden-coffee { display: block; }
 :is(.garden-together, .garden-still) :is(.garden-person .garden-figure, .garden-ball, .garden-chat, .garden-spray) { visibility: hidden; }
+[data-dog-fetch] :is(.garden-esther, .garden-elisha) .garden-figure { visibility: visible; }
 .garden-still .coffee-sips { display: none; }
 .garden-still .coffee-book { opacity: 1; }
 [data-parent-activity="album"] .garden-album,
