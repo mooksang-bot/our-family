@@ -107,6 +107,19 @@ let entranceMember = '';
 let entranceBusy = false;
 let entranceMessage = '';
 let finishEntranceGreeting;
+const garden = byId('entrance-members');
+const gardenMotionPreference = matchMedia('(prefers-reduced-motion: reduce)');
+// 각 위치는 정원의 왼쪽과 아래에서 잰 백분율이다. 첫 위치는 각자 활동하는 자리다.
+const gardenRoutes = {
+  dad: [[22, 13], [32, 18], [40, 10], [30, 8]],
+  mom: [[37, 31], [30, 36], [43, 36], [36, 25]],
+  esther: [[61, 31], [72, 36], [55, 38], [63, 24]],
+  elisha: [[81, 12], [72, 7], [84, 20], [67, 15]]
+};
+const gardenActors = Object.fromEntries(Object.entries(gardenRoutes).map(([id, stops]) => [
+  id, { button: garden.querySelector('[data-entrance-member="' + id + '"]'), stops, position: 0, visits: 0, timer: 0 }
+]));
+let gardenMoving = false;
 let entranceAttempts = readLocal('entranceAttempts', { count: 0, until: 0 });
 let muted = readLocal('mute', false);
 let audio;
@@ -722,14 +735,76 @@ function openEntrance(member, message = '') {
   renderEntrance();
   byId('entrance-dialog').showModal();
 }
+function updateGardenActivities() {
+  const atStop = id => gardenActors[id].button.classList.contains('is-at-activity');
+  garden.classList.toggle('garden-watering', atStop('dad'));
+  garden.classList.toggle('garden-chatting', atStop('mom') && atStop('esther'));
+  garden.classList.toggle('garden-playing', atStop('elisha'));
+}
+function scheduleGardenStep(actor, delay) {
+  actor.timer = setTimeout(() => {
+    if (actor.button.matches(':focus-visible')) {
+      scheduleGardenStep(actor, 800);
+      return;
+    }
+    if (actor.position === 0) actor.visits = 2 + Math.floor(Math.random() * 2);
+    const nearby = actor.stops.map((_, index) => index).filter(index => index && index !== actor.position);
+    const next = actor.visits ? nearby[Math.floor(Math.random() * nearby.length)] : 0;
+    if (actor.visits) actor.visits -= 1;
+    moveGardenActor(actor, next);
+  }, delay);
+}
+function moveGardenActor(actor, next) {
+  const [fromX, fromY] = actor.stops[actor.position];
+  const [x, y] = actor.stops[next];
+  const { width, height } = garden.getBoundingClientRect();
+  const distance = Math.hypot(width * (x - fromX), height * (y - fromY)) / 100;
+  const duration = Math.max(650, Math.round(distance / 31 * 1000));
+  const strides = Math.max(1, Math.round(distance / 22));
+  const { button } = actor;
+  button.style.setProperty('--garden-travel-time', duration + 'ms');
+  button.style.setProperty('--garden-stride-time', Math.round(duration / strides) + 'ms');
+  button.style.setProperty('--garden-direction', x > fromX ? '-1' : '1');
+  button.style.setProperty('--garden-x', x + '%');
+  button.style.setProperty('--ground', y + '%');
+  button.style.setProperty('--garden-layer', String(y >= 28 ? 3 : y >= 19 ? 4 : 5));
+  button.classList.remove('is-at-activity');
+  button.classList.add('is-walking');
+  updateGardenActivities();
+  actor.timer = setTimeout(() => {
+    actor.position = next;
+    button.classList.remove('is-walking');
+    button.classList.toggle('is-at-activity', next === 0);
+    updateGardenActivities();
+    scheduleGardenStep(actor, next === 0 ? 4100 + Math.random() * 2200 : 1000 + Math.random() * 1800);
+  }, duration);
+}
+function syncGardenMotion() {
+  const shouldMove = !me && !document.hidden && !gardenMotionPreference.matches && byId('garden-welcome').hidden;
+  if (gardenMoving === shouldMove) return;
+  gardenMoving = shouldMove;
+  Object.values(gardenActors).forEach((actor, index) => {
+    if (shouldMove) {
+      scheduleGardenStep(actor, 2600 + index * 950 + Math.random() * 650);
+      return;
+    }
+    clearTimeout(actor.timer);
+    actor.position = 0;
+    actor.visits = 0;
+    actor.button.removeAttribute('style');
+    actor.button.classList.remove('is-walking');
+    actor.button.classList.add('is-at-activity');
+  });
+  updateGardenActivities();
+}
 function welcomeDaughter(member) {
-  const garden = byId('entrance-members');
   const welcome = byId('garden-welcome');
   const characters = garden.querySelectorAll('[data-entrance-member]');
   const message = byId('garden-welcome-message');
   garden.classList.add('garden-welcoming', 'welcoming-' + member);
   characters.forEach(button => { button.disabled = true; });
   welcome.hidden = false;
+  syncGardenMotion();
   message.textContent = '어서 와, ' + memberName(member) + '! 만나서 반가워 ♥';
   byId('garden-welcome-continue').focus({ preventScroll: true });
   playSound('done');
@@ -1210,6 +1285,7 @@ function renderMore() {
 function render() {
   byId('family-app').hidden = !me;
   byId('entrance').hidden = Boolean(me);
+  syncGardenMotion();
   if (!me) { renderEntrance(); return; }
   renderHeader();
   if (page === 'family') renderHome();
@@ -1973,6 +2049,8 @@ async function refreshPublishedApp() {
 
 window.addEventListener('hashchange', showPage);
 window.addEventListener('focus', refreshSchedule);
+gardenMotionPreference.addEventListener('change', syncGardenMotion);
+document.addEventListener('visibilitychange', syncGardenMotion);
 document.addEventListener('visibilitychange', refreshSchedule);
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) return;
