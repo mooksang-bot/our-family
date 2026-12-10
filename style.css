@@ -224,8 +224,29 @@ p, h1, h2, h3, blockquote, li { overflow-wrap: anywhere; }
   46%, 74% { opacity: 1; transform: translate(-50%, 0); }
 }
 .garden-dog, .garden-cat { position: absolute; width: 16%; height: 13%; object-fit: contain; object-position: center bottom; }
-.garden-dog { z-index: 4; left: 53%; bottom: 12%; }
-.garden-playing .garden-dog { animation: garden-puppy 3.8s ease-in-out infinite; }
+.garden-dog {
+  --garden-steps: url("assets/garden/dog-walk.webp");
+  --garden-x: 60%;
+  --ground: 9%;
+  z-index: var(--garden-layer, 5);
+  left: var(--garden-x);
+  bottom: var(--ground);
+  transform: translateX(-50%);
+  transition: left var(--garden-travel-time, 0ms) linear, bottom var(--garden-travel-time, 0ms) linear;
+  pointer-events: none;
+  filter: drop-shadow(0 2px 2px #35312045);
+}
+.garden-dog::before {
+  content: "";
+  position: absolute;
+  inset: auto 14% 0;
+  height: 9%;
+  border-radius: 50%;
+  background: #45452638;
+  filter: blur(2px);
+}
+.garden-dog img { position: relative; width: 100%; height: 100%; object-fit: contain; object-position: center bottom; }
+.garden-playing .garden-dog .garden-idle { animation: garden-puppy 3.8s ease-in-out infinite; }
 .garden-cat { z-index: 1; left: 83%; bottom: 46%; transform-origin: bottom; animation: garden-kitten 4.2s ease-in-out infinite; }
 .garden-ball {
   position: absolute;
@@ -254,10 +275,107 @@ p, h1, h2, h3, blockquote, li { overflow-wrap: anywhere; }
   55% { left: 58%; bottom: 14%; }
   72% { left: 65%; bottom: 16%; }
 }
+.garden-swing {
+  position: absolute;
+  z-index: 1;
+  left: 52%;
+  bottom: 13%;
+  width: 46%;
+  height: 36%;
+  pointer-events: none;
+  filter: drop-shadow(0 3px 3px #3531204a);
+}
+.swing-frame, .swing-seat {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+}
+.swing-empty {
+  position: absolute;
+  top: 10%;
+  bottom: 14%;
+  left: 26%;
+  right: 26%;
+  border-inline: 2px solid #a67d51;
+}
+.swing-empty::after {
+  content: "";
+  position: absolute;
+  inset: auto -3px -2px;
+  height: 8%;
+  border: 1px solid #587c64;
+  border-radius: 4px;
+  background: #98bea0;
+}
+.swing-seat {
+  display: none;
+  top: 8%;
+  left: 18%;
+  width: 64%;
+  height: 84%;
+  transform-origin: center top;
+  animation: garden-swinging 2.6s ease-in-out infinite alternate;
+}
+@keyframes garden-swinging {
+  from { transform: perspective(300px) rotateX(-13deg) rotate(-2deg); }
+  to { transform: perspective(300px) rotateX(17deg) rotate(2deg); }
+}
+.garden-coffee {
+  display: none;
+  position: absolute;
+  z-index: 3;
+  left: 3%;
+  bottom: 36%;
+  width: 49%;
+  height: 30%;
+  background: url("assets/garden/coffee-parents.webp") left bottom / 200% 100% no-repeat;
+  animation: garden-coffee-sips 6.4s steps(1, end) infinite;
+  pointer-events: none;
+  filter: drop-shadow(0 3px 2px #35312055);
+}
+@keyframes garden-coffee-sips {
+  0%, 100% { background-position-x: 0%; }
+  50% { background-position-x: 100%; }
+}
+.garden-line {
+  display: none;
+  position: absolute;
+  z-index: 8;
+  left: var(--line-x);
+  bottom: var(--line-bottom);
+  width: max-content;
+  max-width: 46%;
+  transform: translateX(-50%);
+  padding: 3px 6px;
+  border: 1px solid #dcab60;
+  border-radius: 9px;
+  color: #492a20;
+  background: #fffaf0;
+  box-shadow: 0 2px 5px #52321c4a;
+  font-size: clamp(.64rem, 3.3vw, .86rem);
+  line-height: 1.22;
+  font-weight: 780;
+  pointer-events: none;
+  animation: garden-conversation 6.4s ease infinite;
+}
+.coffee-line { --line-x: 28%; --line-bottom: 66%; }
+.swing-line { --line-x: 73%; --line-bottom: 51%; animation-delay: -3s; }
+@keyframes garden-conversation {
+  0%, 10%, 64%, 100% { opacity: 0; transform: translate(-50%, 4px); }
+  17%, 53% { opacity: 1; transform: translate(-50%, 0); }
+}
+:is(.garden-together, .garden-still) :is(.garden-coffee, .swing-seat, .garden-line) { display: block; }
+:is(.garden-together, .garden-still) :is(.swing-empty, .garden-person .garden-figure, .garden-ball, .garden-chat, .garden-spray) { visibility: hidden; }
+.garden-still .garden-dad { --garden-x: 18%; --ground: 33%; }
+.garden-still .garden-mom { --garden-x: 38%; --ground: 33%; }
+.garden-still .garden-esther { --garden-x: 65%; --ground: 11%; }
+.garden-still .garden-elisha { --garden-x: 83%; --ground: 11%; }
 .garden-figure .garden-wave { display: none; }
 .garden-welcoming .garden-wave { display: block; animation: garden-wave .78s ease-in-out 4; }
 .garden-welcoming :is(.garden-dad, .garden-mom) :is(.garden-task, .garden-idle),
 .garden-welcoming :is(.garden-chat, .garden-spray, .garden-ball, .garden-walk) { display: none; }
+.garden-welcoming .garden-swing { opacity: .48; }
 .garden-welcoming .garden-dad { --garden-x: 29%; --ground: 18%; }
 .garden-welcoming .garden-mom { --garden-x: 48%; --ground: 22%; --garden-layer: 5; }
 .garden-welcoming .garden-esther { --garden-x: 67%; }
