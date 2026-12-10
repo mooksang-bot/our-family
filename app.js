@@ -116,8 +116,10 @@ const gardenRoutes = {
   esther: [[61, 31]],
   elisha: [[81, 12]],
   dog: [[60, 9], [78, 6], [53, 5], [32, 6], [26, 16], [41, 26], [49, 14]],
-  cat: [[87, 46], [73, 47], [62, 52], [38, 45], [46, 34], [62, 38]]
+  cat: [[87, 46], [73, 47], [62, 52], [38, 45], [46, 37], [62, 38]]
 };
+// 자전거가 앞쪽 잔디를 도는 동안 강아지는 그 뒤에서 산책한다.
+const gardenCyclingDogRoute = [[49, 37], [57, 39], [52, 37], [39, 37], [27, 37], [35, 39]];
 const gardenActors = Object.fromEntries(Object.entries(gardenRoutes).map(([id, stops]) => [
   id, {
     node: garden.querySelector('[data-entrance-member="' + id + '"]') ?? byId('garden-' + id),
@@ -131,7 +133,7 @@ const gardenRides = {
     speed: 31,
     label: '고양이를 타고 산책하는 에스더'
   },
-  elisha: { center: [54, 5.5], radius: [31, 5], angle: .35, speed: 70, label: '자전거를 타는 엘리사' }
+  elisha: { center: [50, 4], radius: [30, 2.5], angle: .35, speed: 70, label: '자전거를 타는 엘리사' }
 };
 for (const [id, ride] of Object.entries(gardenRides)) {
   gardenActors[id].ride = ride;
@@ -807,8 +809,9 @@ function updateGardenActivities() {
 function scheduleGardenStep(actor, delay) {
   actor.timer = setTimeout(() => {
     if (actor === gardenActors.dog) {
+      const stops = gardenActors.elisha.riding ? gardenCyclingDogRoute : actor.stops;
       if (actor.position === 0) actor.direction = Math.random() < .5 ? 1 : -1;
-      moveGardenActor(actor, (actor.position + actor.direction + actor.stops.length) % actor.stops.length);
+      moveGardenActor(actor, (actor.position + actor.direction + stops.length) % stops.length, stops);
       return;
     }
     if (actor.position === 0) actor.visits = 2 + Math.floor(Math.random() * 2);
@@ -818,10 +821,10 @@ function scheduleGardenStep(actor, delay) {
     moveGardenActor(actor, next);
   }, delay);
 }
-function moveGardenActor(actor, next) {
-  walkAcrossGarden(actor, actor.stops[next], () => {
+function moveGardenActor(actor, next, stops = actor.stops) {
+  walkAcrossGarden(actor, stops[next], () => {
     actor.position = next;
-    actor.node.classList.toggle('is-at-activity', next === 0);
+    actor.node.classList.toggle('is-at-activity', next === 0 && stops === actor.stops);
     updateGardenActivities();
     scheduleGardenStep(actor, next === 0 ? 4100 + Math.random() * 2200 : 1000 + Math.random() * 1800);
   });
@@ -867,7 +870,13 @@ function startGardenRides() {
   const lines = gardenRideTalk[gardenRideConversation % gardenRideTalk.length];
   gardenRideConversation += 1;
   speakGardenLines(gardenTalkBubbles[0], lines, 550, 3450);
-  for (const id of Object.keys(gardenRides)) startGardenRide(gardenActors[id]);
+  const riders = Object.keys(gardenRides);
+  const ready = [];
+  const onReady = ride => {
+    ready.push(ride);
+    if (ready.length === riders.length) ready.forEach(begin => begin());
+  };
+  for (const id of riders) startGardenRide(gardenActors[id], onReady);
 }
 function gardenRidePoints(ride, direction) {
   if (!ride.route) {
@@ -892,7 +901,7 @@ function gardenRidePoints(ride, direction) {
     return { x: curve(0), y: curve(1) };
   });
 }
-function startGardenRide(actor) {
+function startGardenRide(actor, onReady) {
   const { speed, label } = actor.ride;
   const figure = actor.node.querySelector('.garden-ride');
   const { clientWidth: width, clientHeight: height } = garden;
@@ -912,10 +921,7 @@ function startGardenRide(actor) {
   actor.riding = true;
   const start = points[0];
   const catRide = actor === gardenActors.esther;
-  let remaining = catRide ? 2 : 1;
-  const arrived = () => {
-    remaining -= 1;
-    if (remaining) return;
+  const ride = () => {
     actor.node.classList.add('is-riding');
     actor.node.setAttribute('aria-label', label + ' · 입장');
     if (catRide) garden.classList.add('garden-cat-riding');
@@ -934,8 +940,22 @@ function startGardenRide(actor) {
       }
     }, duration * options.iterations);
   };
+  let remaining = 2;
+  const arrived = () => {
+    remaining -= 1;
+    if (!remaining) onReady(ride);
+  };
   const mount = [start.x, start.y];
-  if (catRide) walkAcrossGarden(gardenActors.cat, mount, arrived);
+  if (catRide) {
+    walkAcrossGarden(gardenActors.cat, mount, arrived);
+  } else {
+    const dog = gardenActors.dog;
+    walkAcrossGarden(dog, gardenCyclingDogRoute[0], () => {
+      dog.position = 0;
+      scheduleGardenStep(dog, 650);
+      arrived();
+    });
+  }
   walkAcrossGarden(actor, mount, arrived);
 }
 function stopGardenRide(actor) {
@@ -1029,7 +1049,6 @@ function gatherGardenFamily() {
     const finish = () => {
       garden.classList.replace('garden-together', 'garden-rides-coffee');
       clearGardenStory();
-      if (badminton) moveGardenActor(gardenActors.dog, 0);
       gardenSceneTimer = setTimeout(startGardenRides, 400);
     };
     gardenSceneTimer = setTimeout(() => {
