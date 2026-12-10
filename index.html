@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#fff5e9">
-  <meta name="app-version" content="a0bcefc84211b907">
+  <meta name="app-version" content="1bea5ad3630c4b25">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <title>우리 가족</title>
   <link rel="manifest" href="app.webmanifest">
@@ -33,8 +33,13 @@
           </div>
           <img class="mascot lamb" src="assets/lamb.webp" alt="" fetchpriority="high">
         </div>
-        <div class="section-head"><h2>우리 식구</h2><span>오늘의 기도 · 이번 주 필사</span></div>
+        <div id="home-events"></div>
+        <div class="section-head"><h2>우리 식구</h2><span>오늘의 기도 · 이번 주 활동</span></div>
         <div class="family-grid" id="family-cards"></div>
+        <section class="panel family-extra">
+          <div class="section-head"><h2>오늘 가족 감사 한 줄</h2><button class="small-button" type="button" data-open-thanks>한 줄 쓰기</button></div>
+          <div id="home-thanks"></div>
+        </section>
       </section>
 
       <section id="page-prayer" aria-labelledby="prayer-title" hidden>
@@ -42,6 +47,7 @@
           <div class="hero-copy"><p class="hero-note" id="prayer-note"></p><h1 id="prayer-title">기도 수첩</h1></div>
           <img class="mascot dove" src="assets/dove.webp" alt="">
         </div>
+        <div id="prayer-events"></div>
         <div class="periods" id="periods" role="group" aria-label="기도 시간"></div>
         <div id="prayer-reading"></div>
         <div id="prayer-family"></div>
@@ -59,6 +65,7 @@
         </div>
         <section class="panel">
           <h2>오늘 말씀 쓰기</h2>
+          <p class="writing-status" id="writing-status" role="status"></p>
           <blockquote class="daily-verse" id="daily-verse"></blockquote>
           <form id="writing-form">
             <label for="verse-ref">구절</label>
@@ -72,26 +79,90 @@
         <section class="panel"><h2>최근 필사</h2><div id="recent-entries"></div></section>
       </section>
 
-      <section id="page-records" aria-labelledby="records-title" hidden>
-        <div class="hero records-hero">
-          <div class="hero-copy"><p class="hero-note">기도와 말씀</p><h1 id="records-title">가족 기록</h1></div>
-          <img class="mascot dove" src="assets/dove.webp" alt="">
+      <section id="page-records" aria-labelledby="race-title" hidden>
+        <div class="race-panel">
+          <div class="stadium-decor" aria-hidden="true">
+            <i class="stadium-cloud"></i><i class="stadium-cloud"></i>
+            <div class="stadium-flags"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+            <div class="stadium-balloons"><i></i><i></i><i></i></div>
+          </div>
+          <section class="race-podium" aria-labelledby="today-title">
+            <h2 id="today-title">오늘 순위</h2>
+            <ol class="today-ranks" id="today-ranks"></ol>
+          </section>
+          <div class="race-title-wrap">
+            <h1 id="race-title">이번 달 달리기</h1>
+            <p class="race-deadline" id="race-deadline"></p>
+          </div>
+          <ul class="race-lanes" id="race-lanes" aria-label="가족 달리기 트랙"></ul>
         </div>
         <div class="week-controls">
           <button class="icon-button" id="previous-week" aria-label="이전 주" type="button">‹</button>
           <p id="week-label" aria-live="polite"></p>
           <button class="icon-button" id="next-week" aria-label="다음 주" type="button">›</button>
         </div>
-        <section class="panel"><h2>주간 기도 완료</h2><div id="prayer-history"></div></section>
+        <section class="panel"><h2>주간 기도 완료</h2><div id="prayer-history"></div>
+          <details class="sticker-history" id="prayer-sticker-history" hidden>
+            <summary>이번 주 기도에 응원 보내기</summary><ul class="sticker-records" id="prayer-sticker-list"></ul>
+          </details>
+        </section>
         <section class="panel"><h2>주간 필사</h2><div id="writing-history"></div></section>
         <div id="record-entries"></div>
+        <section class="panel family-extra"><h2>올해 받은 응답</h2><div id="record-answers"></div></section>
+        <section class="panel ranking-panel">
+          <div class="section-head">
+            <h2>상품 안내</h2>
+            <button class="small-button" id="edit-prizes" type="button" hidden>수정</button>
+          </div>
+          <p>매월 말일의 순위로 상품을 정해요. 동점이면 같은 상품을 받아요.</p>
+          <table class="prize-table" aria-label="등수별 상품">
+            <thead><tr><th scope="col">등수</th><th scope="col">상품</th></tr></thead>
+            <tbody id="prize-table"></tbody>
+          </table>
+        </section>
+        <section class="panel ranking-panel">
+          <h2>지난달 결과</h2>
+          <table class="prize-table" aria-label="지난달 식구별 상품">
+            <thead><tr><th scope="col">등수</th><th scope="col">식구</th><th scope="col">상품</th></tr></thead>
+            <tbody id="last-results"></tbody>
+          </table>
+        </section>
+      </section>
+      <section id="page-more" aria-labelledby="more-title" hidden>
+        <header class="more-header"><h1 id="more-title">더보기</h1>
+          <div class="more-links" aria-label="더보기 바로가기">
+            <button type="button" data-jump="more-thanks">🙏 감사</button>
+            <button type="button" data-jump="more-answers">✨ 응답 일기</button>
+            <button type="button" data-jump="more-quiz">📖 암송 퀴즈</button>
+            <button type="button" data-jump="more-mission">🏅 팀 미션</button>
+            <button type="button" data-jump="more-events">🎂 생일·기념일</button>
+            <button type="button" data-jump="more-settings">⚙️ 설정</button>
+          </div>
+        </header>
+        <section class="panel family-extra" id="more-thanks" tabindex="-1">
+          <div class="section-head"><h2>오늘의 감사 한 줄</h2><button class="small-button" type="button" data-open-thanks>한 줄 쓰기</button></div>
+          <div id="more-thanks-list"></div>
+        </section>
+        <section class="panel family-extra" id="more-answers" tabindex="-1"><h2>기도 응답 일기</h2><div id="more-answers-list"></div></section>
+        <section class="panel family-extra" id="more-quiz" tabindex="-1"><h2>말씀 암송 퀴즈</h2><div id="quiz-content"></div></section>
+        <section class="panel family-extra" id="more-mission" tabindex="-1"><h2>가족 팀 미션</h2><div id="mission-content"></div></section>
+        <section class="panel family-extra" id="more-events" tabindex="-1"><h2>생일·기념일</h2><div id="event-list"></div></section>
+        <section class="panel family-extra" id="more-settings" tabindex="-1">
+          <h2>설정</h2>
+          <p id="parent-settings-hint">생일·기념일과 팀 미션은 아빠·엄마가 설정할 수 있어요.</p>
+          <div class="extra-actions" id="parent-settings" hidden>
+            <button class="small-button" type="button" id="add-event">생일·기념일 추가</button>
+            <button class="small-button" type="button" id="edit-mission">팀 미션 설정</button>
+          </div>
+        </section>
       </section>
     </main>
     <nav class="dock" aria-label="앱 메뉴" id="navigation">
       <a href="#family" data-icon="home"><span>우리 가족</span></a>
       <a href="#prayer" data-icon="prayer"><span>기도</span></a>
       <a href="#writing" data-icon="book"><span>필사</span></a>
-      <a href="#records" data-icon="records"><span>기록</span></a>
+      <a href="#records" data-icon="records"><span>가족 기록</span></a>
+      <a href="#more" data-icon="more"><span>더보기</span></a>
     </nav>
   </div>
 
@@ -101,6 +172,28 @@
     <p>이 휴대폰에서 사용할 이름을 골라 주세요.</p>
     <div class="identity-options" id="identity-options"></div>
     <form method="dialog"><button class="small-button">닫기</button></form>
+  </dialog>
+
+  <dialog id="animal-dialog" aria-labelledby="animal-title">
+    <h2 id="animal-title">내 캐릭터</h2>
+    <div class="animal-options" id="animal-options"></div>
+    <form method="dialog"><button class="small-button">닫기</button></form>
+  </dialog>
+
+  <dialog id="prize-dialog" aria-labelledby="prize-title">
+    <h2 id="prize-title">상품 안내 수정</h2>
+    <form id="prize-form">
+      <label for="prize-first">1등 상품</label>
+      <input id="prize-first" name="prize" maxlength="120" required>
+      <label for="prize-second">2등 상품</label>
+      <input id="prize-second" name="prize" maxlength="120" required>
+      <label for="prize-third">3등 상품</label>
+      <input id="prize-third" name="prize" maxlength="120" required>
+      <label for="prize-fourth">4등 상품</label>
+      <input id="prize-fourth" name="prize" maxlength="120" required>
+      <button class="primary" type="submit">저장</button>
+      <button class="small-button" type="button" data-close="prize-dialog">취소</button>
+    </form>
   </dialog>
 
   <dialog id="topic-dialog" aria-labelledby="topic-title">
@@ -123,6 +216,63 @@
       <button class="primary" id="delete-topic" type="button">삭제</button>
     </div>
   </dialog>
+  <dialog id="sticker-dialog" aria-labelledby="sticker-title">
+    <h2 id="sticker-title">응원 스티커 보내기</h2>
+    <div class="sticker-options" id="sticker-options"></div>
+    <form method="dialog"><button class="small-button">닫기</button></form>
+  </dialog>
+  <dialog id="answer-dialog" aria-labelledby="answer-title">
+    <h2 id="answer-title">응답됐어요 ✨</h2>
+    <p id="answer-topic"></p>
+    <form id="answer-form">
+      <label for="answer-text">감사 글 (200자 이내)</label>
+      <textarea id="answer-text" name="text" maxlength="200" rows="3" required></textarea>
+      <button class="primary" type="submit">응답 기록하기</button>
+      <button class="small-button" type="button" data-close="answer-dialog">취소</button>
+    </form>
+  </dialog>
+  <dialog id="thanks-dialog" aria-labelledby="thanks-title">
+    <h2 id="thanks-title">오늘의 감사 한 줄</h2>
+    <form id="thanks-form">
+      <label for="thanks-text">오늘 감사했던 일 (100자 이내)</label>
+      <textarea id="thanks-text" name="text" maxlength="100" rows="3" required></textarea>
+      <button class="primary" type="submit">감사 기록하기</button>
+      <button class="small-button" type="button" data-close="thanks-dialog">취소</button>
+    </form>
+  </dialog>
+  <dialog id="event-dialog" aria-labelledby="event-title">
+    <h2 id="event-title">생일·기념일 설정</h2>
+    <form id="event-form">
+      <label for="event-kind">종류</label>
+      <select id="event-kind"><option value="birthday">생일</option><option value="anniversary">기념일</option></select>
+      <div id="event-member-field">
+        <label for="event-member">식구</label><select id="event-member"></select>
+      </div>
+      <div id="event-name-field" hidden>
+        <label for="event-name">기념일 이름</label><input id="event-name" maxlength="60">
+      </div>
+      <div class="event-date-fields">
+        <label>월 <input id="event-month" type="number" min="1" max="12" step="1" required></label>
+        <label>일 <input id="event-day" type="number" min="1" max="31" step="1" required></label>
+      </div>
+      <button class="primary" type="submit">저장</button>
+      <button class="small-button" type="button" id="delete-event" hidden>삭제</button>
+      <button class="small-button" type="button" data-close="event-dialog">취소</button>
+    </form>
+  </dialog>
+  <dialog id="mission-dialog" aria-labelledby="mission-title">
+    <h2 id="mission-title">가족 팀 미션 설정</h2>
+    <form id="mission-form">
+      <label for="mission-goal">주간 목표 점수</label>
+      <input id="mission-goal" type="number" min="1" step="1" required>
+      <label for="mission-prize">성공 상품</label>
+      <input id="mission-prize" maxlength="120" required>
+      <button class="primary" type="submit">저장</button>
+      <button class="small-button" type="button" data-close="mission-dialog">취소</button>
+    </form>
+  </dialog>
+  <div class="sticker-effects" id="sticker-effects" aria-hidden="true"></div>
+  <div class="sr-only" id="sticker-status" role="status"></div>
   <div class="effects" id="effects" aria-hidden="true"></div>
   <div class="cheer" id="cheer" role="status" aria-live="polite" hidden></div>
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>

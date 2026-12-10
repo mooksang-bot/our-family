@@ -1,9 +1,18 @@
 'use strict';
 
 const members = [
-  { id: 'dad', name: '아빠' }, { id: 'mom', name: '엄마' },
-  { id: 'esther', name: '에스더' }, { id: 'elisha', name: '엘리사' }
+  { id: 'dad', name: '아빠', animal: 'bear' }, { id: 'mom', name: '엄마', animal: 'rabbit' },
+  { id: 'esther', name: '에스더', animal: 'squirrel' }, { id: 'elisha', name: '엘리사', animal: 'fawn' }
 ];
+const animals = {
+  bear: '곰', rabbit: '토끼', squirrel: '다람쥐', fawn: '아기 사슴',
+  dog: '강아지', cat: '고양이', penguin: '펭귄', panda: '아기 판다'
+};
+const medals = ['🥇', '🥈', '🥉'];
+const defaultPrizes = ['용돈 5만 원', '올리브영 상품권 3만 원', '치킨', '커피 상품권 1만 원'];
+const prizeIcons = ['💰', '🎁', '🍗', '☕'];
+const stickerKinds = ['💖', '👏', '🙌', '🌟', '잘했어!'];
+const missionDefaults = { goal: 100, prize: '가족 외식 🍽️' };
 const periods = [
   { id: 'morning', name: '아침', hour: 6, time: '오전 6시', icon: 'sunrise', ref: '예레미야애가 3:23',
     meditation: '주님의 자비는 아침마다 새롭습니다.',
@@ -15,6 +24,8 @@ const periods = [
     meditation: '주님이 나를 안전하게 지켜 주시니 평안히 누워 잠듭니다.',
     prayer: '하나님, 오늘의 감사와 걱정을 주님께 맡깁니다. 우리 가족이 평안히 쉬고 내일도 서로 사랑하게 해 주세요. 아멘.' }
 ];
+const pointsPerActivity = 1;
+const dailyGoal = periods.length * 2 * pointsPerActivity;
 const verses = [
   ['시편 119:105', '주의 말씀은 내 발에 등이요 내 길에 빛이니이다.'],
   ['요한복음 15:12', '내 계명은 곧 내가 너희를 사랑한 것 같이 너희도 서로 사랑하라 하는 이것이니라.'],
@@ -29,6 +40,7 @@ const icons = {
   prayer: '<path d="M12 21c-1.8-1.4-8-5.5-8-10a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 11c0 4.5-6.2 8.6-8 10Z"/><path d="M12 2v2m7 1 1-1M5 5 4 4"/>',
   book: '<path d="M12 6c-3-2-6-2.5-10-1v14c4-1.5 7-1 10 1 3-2 6-2.5 10-1V5c-4-1.5-7-1-10 1v14"/>',
   records: '<rect x="4" y="5" width="16" height="16" rx="3"/><path d="M8 3v4m8-4v4M4 10h16m-12 5h2m4 0h2m-8 3h2"/>',
+  more: '<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
   sunrise: '<path d="M3 18h18M5 21h14m-3-6a4 4 0 0 0-8 0m4-11v3M4 9l2 2m14-2-2 2"/>',
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19m0-14-1.5 1.5m-11 11L5 19"/>',
   moon: '<path d="M19 15A8 8 0 0 1 9 5a8.5 8.5 0 1 0 10 10Z"/><path d="M17 3v4m-2-2h4m2 4v2"/>',
@@ -61,16 +73,26 @@ function shiftDate(date, offset) {
   shifted.setUTCDate(shifted.getUTCDate() + offset);
   return dateId(shifted);
 }
-function seoulNow() {
-  const [date, hour] = clock.format(new Date()).split(' ');
+function seoulNow(at = Date.now()) {
+  const [date, hour] = clock.format(at).split(' ');
   return { date, hour: Number(hour) };
 }
-function weekDates(date, offset = 0) {
-  const start = offset * 7 - utcDate(date).getUTCDay();
+function periodAt(hour) {
+  return periods.findLast(period => period.hour <= hour);
+}
+function weekDates(date, offset = 0, firstDay = 0) {
+  const start = offset * 7 - (utcDate(date).getUTCDay() + 7 - firstDay) % 7;
   return Array.from({ length: 7 }, (_, index) => shiftDate(date, start + index));
 }
+function monthDates(date, offset = 0) {
+  const start = utcDate(date.slice(0, 7) + '-01');
+  start.setUTCMonth(start.getUTCMonth() + offset);
+  const end = new Date(start);
+  end.setUTCMonth(end.getUTCMonth() + 1, 0);
+  return Array.from({ length: end.getUTCDate() }, (_, index) => shiftDate(dateId(start), index));
+}
 const dateText = date => dateLabel.format(utcDate(date));
-const pages = ['family', 'prayer', 'writing', 'records'];
+const pages = ['family', 'prayer', 'writing', 'records', 'more'];
 let page = 'family';
 let now = seoulNow();
 let activePeriod = null;
@@ -79,19 +101,32 @@ let me = readLocal('member', '');
 if (!members.some(member => member.id === me)) me = '';
 let muted = readLocal('mute', false);
 let audio;
+let raceMusic;
 let noticeTimer;
 let cheerTimer;
 let photoOwner;
+let animalOwner;
+let raceNeedsIntro = false;
+let lastRaceMarkup;
+let previousRanks;
 let topicId;
 let deleteId;
 let savingEntry = false;
 let entryDraft = false;
 let topicDraft = null;
+let stickerTarget;
+let answerTopic;
+let editingEvent;
+let quizRound;
+let stickerSoundPending = false;
+let missionHistoryLoading = false;
 const db = createSharedDb('family');
-const types = ['members', 'topics', 'checks', 'entries'];
+const types = ['members', 'topics', 'checks', 'entries', 'prizes', 'cheers', 'answers', 'thanks', 'events', 'mission', 'quiz'];
+const scoreTypes = ['checks', 'entries', 'thanks', 'quiz'];
 const confirmed = Object.fromEntries(types.map(type => [type, new Map()]));
 const pending = new Map();
 const failedReads = new Set();
+const loaded = new Set();
 let loadedChecks = false;
 const celebrated = new Set();
 const prayerProgress = new Map();
@@ -117,11 +152,13 @@ async function saveChange(type, id, data, { patch = false, token = type + '/' + 
   const ref = db.doc(type + '/' + id);
   pending.set(token, change);
   render();
+  let saved = false;
   try {
     if (data === null) await ref.delete();
     else if (patch) await ref.update(data);
     else await ref.set(data);
     applyChange(confirmed[type], change);
+    saved = true;
     return true;
   } catch {
     announce('공유 저장에 실패했어요. 다시 시도해 주세요.');
@@ -129,6 +166,8 @@ async function saveChange(type, id, data, { patch = false, token = type + '/' + 
   } finally {
     pending.delete(token);
     render();
+    if (saved && (type === 'checks' || type === 'entries' || (type === 'mission' && id === 'config'))) syncMission();
+    if (saved && type === 'events') celebrateEvents();
     void refreshPublishedApp();
   }
 }
@@ -146,12 +185,99 @@ function checked(doc, period, id) {
 }
 function currentEntries(dates) {
   const dateSet = dates ? new Set(dates) : null;
-  return [...records('entries').values()].filter(entry => members.some(member => member.id === entry.member)
+  return [...records('entries')].filter(([, entry]) => members.some(member => member.id === entry.member)
     && /^\d{4}-\d{2}-\d{2}$/.test(entry.date) && (!dateSet || dateSet.has(entry.date)))
+    .map(([entryId, entry]) => ({ ...entry, entryId }))
     .sort((a, b) => b.date.localeCompare(a.date) || b.at - a.at);
 }
 function counts(entries) {
   return Object.fromEntries(members.map(member => [member.id, entries.filter(entry => entry.member === member.id).length]));
+}
+function entryPeriod(entry) {
+  const savedPeriod = periods.find(period => period.id === entry.period);
+  if (savedPeriod) return savedPeriod;
+  const at = typeof entry.at === 'string' && /T.*(?:Z|[+-]\d{2}:?\d{2})$/i.test(entry.at) ? Date.parse(entry.at) : entry.at;
+  if (typeof at !== 'number' || !Number.isFinite(new Date(at).getTime())) return undefined;
+  return periodAt(seoulNow(at).hour);
+}
+function matchesWritingSlot(entry, { member, date, period }) {
+  return entry.member === member && entry.date === date && entryPeriod(entry)?.id === period;
+}
+function activityTotals(dates, checks, entries) {
+  const included = new Set(dates);
+  const scopedEntries = entries.filter(entry => included.has(entry.date));
+  const totals = counts(scopedEntries);
+  const writingSlots = new Map(members.map(({ id }) => [id, new Set()]));
+  for (const entry of scopedEntries) {
+    const period = entryPeriod(entry);
+    if (period) writingSlots.get(entry.member)?.add(entry.date + '/' + period.id);
+  }
+  return members.map(member => {
+    const prayers = dates.reduce((sum, date) => sum + periods.filter(
+      period => checked(checks.get(date), period.id, member.id)
+    ).length, 0);
+    return { ...member, prayers, writings: totals[member.id], creditedWritings: writingSlots.get(member.id).size };
+  });
+}
+function bonusScores(dates) {
+  const thanks = records('thanks');
+  const quiz = records('quiz');
+  return Object.fromEntries(members.map(({ id }) => [id, dates.reduce((sum, date) => {
+    const key = date + '_' + id;
+    const gratitude = thanks.get(key)?.text;
+    return sum + Number(typeof gratitude === 'string' && Boolean(gratitude.trim())) + Number(quiz.get(key)?.correct === true);
+  }, 0)]));
+}
+function activityRanks(dates, checks, entries, includeBonus = false) {
+  const bonuses = includeBonus ? bonusScores(dates) : {};
+  const ranking = activityTotals(dates, checks, entries).map(member => {
+    const bonus = bonuses[member.id] ?? 0;
+    return { ...member, bonus, score: (member.prayers + member.creditedWritings) * pointsPerActivity + bonus };
+  }).sort((a, b) => b.score - a.score);
+  return ranking.map(member => ({
+    ...member, rank: ranking.findIndex(other => other.score === member.score) + 1
+  }));
+}
+function activityCounts({ prayers, writings }, showIcons = false) {
+  return `<span>${showIcons ? '<span aria-hidden="true">🙏 </span>' : ''}기도 ${prayers}회</span>
+    <span class="writing-count">${showIcons ? '<span aria-hidden="true">📖 </span>' : ''}필사 ${writings}회</span>`;
+}
+function animalFor(member) {
+  const saved = records('members').get(member.id)?.animal;
+  return Object.hasOwn(animals, saved) ? saved : member.animal;
+}
+function animalImage(animal) {
+  return `<img class="animal-image" src="assets/animals/${animal}.webp" alt="" width="72" height="72">`;
+}
+function rankBadge(rank) {
+  return medals[rank - 1] ? `<span aria-hidden="true">${medals[rank - 1]}</span><span class="sr-only">${rank}등</span>` : rank + '등';
+}
+function prizeConfig() {
+  const saved = records('prizes').get('config')?.prizes;
+  return defaultPrizes.map((fallback, index) => {
+    const prize = Array.isArray(saved) ? saved[index] : undefined;
+    return typeof prize === 'string' && prize.trim() ? prize.trim() : fallback;
+  });
+}
+function prizeLabel(prizes, rank) {
+  const index = rank - 1;
+  return `<span aria-hidden="true">${prizeIcons[index]}</span> ${escapeHTML(prizes[index])}`;
+}
+const canEditPrizes = () => me === 'dad' || me === 'mom';
+const scoresLoaded = () => loaded.has('checks') && loaded.has('entries');
+function celebrateRankChange() {
+  if (!me || !scoreTypes.every(type => loaded.has(type)) || [...pending.values()].some(change => scoreTypes.includes(change.type))) return false;
+  const entries = [...confirmed.entries.values()];
+  const today = activityRanks([now.date], confirmed.checks, entries).find(member => member.id === me);
+  const month = activityRanks(monthDates(now.date), confirmed.checks, entries, true).find(member => member.id === me);
+  const before = previousRanks;
+  previousRanks = { id: me, date: now.date, today: today.score > 0 && today.rank === 1, month: month.score > 0 && month.rank === 1 };
+  if (before?.id !== me || before.date !== now.date) return false;
+  const firstThisMonth = previousRanks.month && !before.month;
+  const firstToday = previousRanks.today && !before.today;
+  if (!firstThisMonth && !firstToday) return false;
+  celebrate(memberName(me) + (firstThisMonth ? ', 이번 달 달리기 1등이에요! 👑' : ', 오늘 활동 1등이에요! 🏆'), true);
+  return true;
 }
 function streak(id, entries) {
   const dates = new Set(entries.filter(entry => entry.member === id).map(entry => entry.date));
@@ -170,13 +296,16 @@ function announce(message) {
   clearTimeout(noticeTimer);
   noticeTimer = setTimeout(() => { toast.hidden = true; }, 3600);
 }
-function playSound(kind) {
-  if (muted) return;
+function soundContext() {
   const Audio = window.AudioContext || window.webkitAudioContext;
-  if (!Audio) return;
+  if (muted || !Audio) return;
+  audio ??= new Audio();
+  if (audio.state === 'suspended' || audio.state === 'interrupted') void audio.resume().catch(() => {});
+  return audio;
+}
+function playSound(kind) {
   try {
-    audio ??= new Audio();
-    if (audio.state === 'suspended' || audio.state === 'interrupted') void audio.resume().catch(() => {});
+    if (!soundContext()) return;
     const start = audio.currentTime;
     const tones = kind === 'drop' ? [[740, 0], [990, 0.065]]
       : kind === 'grand' ? [[523, 0], [659, .12], [784, .24], [1047, .37], [1319, .52], [1568, .64]]
@@ -196,6 +325,66 @@ function playSound(kind) {
       oscillator.stop(time + .26);
     }
   } catch { /* 소리를 재생할 수 없어도 기록은 계속한다. */ }
+}
+function stopRaceMusic() {
+  if (!raceMusic) return;
+  const { bus, notes } = raceMusic;
+  raceMusic = null;
+  bus.disconnect();
+  for (const note of notes) note.stop(audio.currentTime);
+}
+function playRaceMusic() {
+  stopRaceMusic();
+  try {
+    const context = soundContext();
+    if (!context) return;
+    const beat = .34;
+    const start = context.currentTime + .015;
+    const bus = context.createGain();
+    bus.gain.value = .09;
+    bus.connect(context.destination);
+    const notes = [];
+    raceMusic = { bus, notes };
+    // 네 박자씩 여덟 마디. 음표는 MIDI 번호, 시작 박자, 길이 순서예요.
+    const melody = [
+      [[72,0,.85], [76,1,.85], [79,2,.85], [81,3,.8]],
+      [[79,0,1.45], [76,1.5,.45], [74,2,.8], [76,3,.8]],
+      [[74,0,.85], [77,1,.85], [81,2,.85], [84,3,.8]],
+      [[83,0,1.4], [81,1.5,.45], [79,2,1.8]],
+      [[84,0,.85], [83,1,.85], [81,2,.85], [79,3,.8]],
+      [[81,0,1.45], [77,1.5,.45], [76,2,.85], [74,3,.8]],
+      [[74,0,.85], [76,1,.85], [79,2,.85], [83,3,.8]],
+      [[84,0,3.8]]
+    ];
+    const bass = [48, 48, 53, 55, 57, 53, 55, 48];
+    const tone = (pitch, offset, duration, type, volume) => {
+      const note = context.createOscillator();
+      const envelope = context.createGain();
+      const time = start + offset * beat;
+      const end = time + duration * beat;
+      note.type = type;
+      note.frequency.value = 440 * 2 ** ((pitch - 69) / 12);
+      envelope.gain.setValueAtTime(.001, time);
+      envelope.gain.exponentialRampToValueAtTime(volume, time + .018);
+      envelope.gain.exponentialRampToValueAtTime(.001, end);
+      note.connect(envelope).connect(bus);
+      note.start(time);
+      note.stop(end);
+      notes.push(note);
+      return note;
+    };
+    melody.forEach((bar, index) => {
+      const offset = index * 4;
+      tone(bass[index], offset, .62, 'sine', .43);
+      tone(bass[index] + 7, offset + 2, .55, 'sine', .32);
+      bar.forEach(([pitch, time, duration]) => tone(pitch, offset + time, duration, 'triangle', .74));
+    });
+    notes.at(-1).addEventListener('ended', () => {
+      if (raceMusic?.bus !== bus) return;
+      bus.disconnect();
+      raceMusic = null;
+    });
+  } catch { stopRaceMusic(); }
 }
 function celebrate(message, grand = false) {
   const banner = byId('cheer');
@@ -231,17 +420,153 @@ function celebrate(message, grand = false) {
   }, grand ? 3900 : 2600);
   playSound(grand ? 'grand' : 'done');
 }
-function celebrateFamily(before, after) {
+function celebrateFamily(before, after, rankCelebrated = false) {
   for (const period of periods) {
     const key = now.date + period.id;
     const allDone = doc => members.every(member => checked(doc, period.id, member.id));
     if (allDone(after) && !allDone(before) && !celebrated.has(key)) {
       celebrated.add(key);
-      celebrate('우리 가족 모두 ' + period.name + ' 기도를 마쳤어요! ✨', true);
+      if (!rankCelebrated) celebrate('우리 가족 모두 ' + period.name + ' 기도를 마쳤어요! ✨', true);
       return true;
     }
   }
   return false;
+}
+
+function activityStreaks(checks, entries) {
+  return new Map(members.map(({ id }) => {
+    const dates = new Set(entries.filter(entry => entry.member === id && entry.date <= now.date).map(entry => entry.date));
+    for (const [date, doc] of checks) {
+      if (/^\d{4}-\d{2}-\d{2}$/.test(date) && date <= now.date && periods.some(period => checked(doc, period.id, id))) dates.add(date);
+    }
+    let previous = '';
+    let run = 0;
+    let longest = 0;
+    for (const date of [...dates].sort()) {
+      run = previous && shiftDate(previous, 1) === date ? run + 1 : 1;
+      longest = Math.max(longest, run);
+      previous = date;
+    }
+    return [id, { current: previous >= shiftDate(now.date, -1) ? run : 0, longest }];
+  }));
+}
+function animalCostume(longest) {
+  return [
+    [100, 'wings', '날개', '<path fill="#cceaff" stroke="#6989b6" d="M12 18C7 19 2 13 1 5c5 1 9 4 11 8C14 9 18 6 23 5c-1 8-6 14-11 13Z"/><path fill="none" stroke="#fff" d="m4 9 5 5m11-5-5 5"/>'],
+    [30, 'cape', '망토', '<path fill="#ba456c" stroke="#7a2451" d="m6 3 10 2 7 16-10-2-12 2Z"/><path fill="none" stroke="#f9b4aa" d="m8 6-3 10m9-9 4 10"/>'],
+    [7, 'ribbon', '리본', '<path fill="#f582ae" stroke="#aa3b6d" d="M11 10 4 5C0 5 1 15 4 15l7-3m2-2 7-5c4 0 3 10 0 10l-7-3"/><path fill="#e45992" d="m10 12-4 9 5-2 1-6 1 6 5 2-4-9"/><circle cx="12" cy="11" r="3" fill="#ffd479"/>']
+  ].filter(([days]) => longest >= days).map(([, kind, label, artwork]) =>
+    `<svg class="costume costume-${kind}" viewBox="0 0 24 24" role="img" aria-label="${label}">${artwork}</svg>`
+  ).join('');
+}
+function stickerButton(to, target) {
+  return me === to ? '' : `<button type="button" class="small-button sticker-button" data-cheer-to="${to}" data-cheer-target="${escapeHTML(target)}" aria-label="${memberName(to)}의 기록에 응원 스티커 보내기">응원 💖</button>`;
+}
+function prayerSticker(date, period, id) {
+  return stickerButton(id, `checks/${date}/${period}/${id}`);
+}
+function validStickerTarget({ to, target }) {
+  if (!members.some(member => member.id === to)) return false;
+  if (target.startsWith('entries/')) return records('entries').get(target.slice(8))?.member === to;
+  const [, date, period, owner] = target.split('/');
+  return target.startsWith('checks/') && owner === to && periods.some(slot => slot.id === period) && checked(records('checks').get(date), period, to);
+}
+function receiveStickers() {
+  if (!me || document.hidden) return;
+  const key = 'stickerSeen:' + me;
+  const seen = new Set(readLocal(key, []));
+  const arrived = [...confirmed.cheers].filter(([id, sticker]) =>
+    sticker.to === me && sticker.from !== me && stickerKinds.includes(sticker.kind) && !seen.has(id));
+  if (!arrived.length) return;
+  const layer = byId('sticker-effects');
+  for (const [index, [id, sticker]] of arrived.entries()) {
+    seen.add(id);
+    const float = document.createElement('span');
+    float.textContent = sticker.kind + ' ✨';
+    float.style.setProperty('--sticker-x', `${22 + (index * 17) % 56}%`);
+    float.style.animationDelay = Math.min(8, index) * .15 + 's';
+    layer.append(float);
+    setTimeout(() => float.remove(), 3200 + Math.min(8, index) * 150);
+  }
+  writeLocal(key, [...seen]);
+  byId('sticker-status').textContent = arrived.map(([, sticker]) => `${memberName(sticker.from)}의 응원 ${sticker.kind}`).join(', ');
+  if (muted) return;
+  if (audio?.state === 'running' || navigator.userActivation?.hasBeenActive) playSound('grand');
+  else stickerSoundPending = true;
+}
+function diaryAnswers() {
+  const year = now.date.slice(0, 4);
+  const answers = [...records('answers').values()].filter(answer =>
+    typeof answer.at === 'number' && Number.isFinite(new Date(answer.at).getTime()) && seoulNow(answer.at).date.startsWith(year)
+  ).sort((a, b) => b.at - a.at);
+  return answers.length ? `<ul class="family-list">${answers.map(answer => `<li>
+    <strong>${memberName(answer.owner)}</strong> <small>${shortDate.format(utcDate(seoulNow(answer.at).date))}</small>
+    <p>${escapeHTML(answer.text)}</p>
+  </li>`).join('')}</ul>` : '<p class="empty">올해 기록한 기도 응답이 아직 없어요.</p>';
+}
+function renderThanks() {
+  const store = records('thanks');
+  const entries = members.map(({ id, name }) => ({ name, text: store.get(now.date + '_' + id)?.text })).filter(entry => entry.text);
+  const markup = entries.length ? `<ul class="family-list">${entries.map(({ name, text }) =>
+    `<li><strong>${name}</strong><p>${escapeHTML(text)}</p></li>`).join('')}</ul>`
+    : '<p class="empty">아직 올라온 감사 한 줄이 없어요.</p>';
+  byId('home-thanks').innerHTML = markup;
+  byId('more-thanks-list').innerHTML = markup;
+  const done = me && store.has(now.date + '_' + me);
+  document.querySelectorAll('[data-open-thanks]').forEach(button => {
+    button.disabled = Boolean(done) || now.hour < periods.at(-1).hour;
+    button.textContent = done ? '작성 완료' : now.hour < periods.at(-1).hour ? '18시에 열려요' : '한 줄 쓰기';
+  });
+}
+function validEventDate(month, day) {
+  if (!Number.isInteger(month) || !Number.isInteger(day) || month < 1 || month > 12 || day < 1) return false;
+  return day <= new Date(Date.UTC(2024, month, 0)).getUTCDate();
+}
+function familyEvents() {
+  return [...records('events')].filter(([, event]) => validEventDate(event.month, event.day) &&
+    (event.kind === 'birthday' ? members.some(member => member.id === event.member)
+      : event.kind === 'anniversary' && typeof event.title === 'string' && event.title.trim()));
+}
+function eventName(event) {
+  return event.kind === 'birthday' ? memberName(event.member) + ' 생일' : event.title;
+}
+function eventIcon(event) {
+  return event.kind === 'birthday' ? '🎂' : '🎁';
+}
+function imminentEvents() {
+  const events = familyEvents();
+  return Array.from({ length: 8 }, (_, days) => {
+    const date = utcDate(shiftDate(now.date, days));
+    return events.filter(([, event]) => event.month === date.getUTCMonth() + 1 && event.day === date.getUTCDate())
+      .map(([id, event]) => ({ id, event, days }));
+  }).flat();
+}
+function celebrateEvents() {
+  if (document.hidden) return;
+  const events = imminentEvents().filter(({ days }) => days === 0);
+  const key = 'eventsCelebrated:' + now.date;
+  const seen = new Set(readLocal(key, []));
+  const fresh = events.filter(({ id }) => !seen.has(id));
+  if (!fresh.length) return;
+  fresh.forEach(({ id }) => seen.add(id));
+  writeLocal(key, [...seen]);
+  celebrate(fresh.map(({ event }) => `${eventName(event)} ${eventIcon(event)}`).join(' · '), true);
+}
+function renderEventNotices() {
+  const events = imminentEvents();
+  byId('home-events').innerHTML = events.map(({ event, days }) => `<article class="panel event-banner">
+    <span aria-hidden="true">${eventIcon(event)}</span><p><strong>${days ? 'D-' + days : '오늘'} ${escapeHTML(eventName(event))}</strong></p>
+  </article>`).join('');
+  byId('prayer-events').innerHTML = events.filter(({ days }) => days === 0).map(({ event }) => {
+    const name = event.kind === 'birthday' ? memberName(event.member) : event.title;
+    const last = name.charCodeAt(name.length - 1);
+    const subject = name + (last >= 0xAC00 && last <= 0xD7A3 && (last - 0xAC00) % 28 ? '을' : '를');
+    const prayer = event.kind === 'birthday'
+      ? `하나님, ${subject} 우리 가족에게 보내 주셔서 감사해요. 새 한 해도 기쁨과 건강으로 지켜 주세요. 아멘.`
+      : `하나님, ${subject} 맞아 우리 가족이 함께한 시간을 기억하며 감사드려요. 사랑과 평안이 이어지게 해 주세요. 아멘.`;
+    return `<section class="panel event-prayer"><h2>${escapeHTML(subject)} 위한 기도 ${eventIcon(event)}</h2>
+      <p>${escapeHTML(prayer)}</p></section>`;
+  }).join('');
 }
 
 function renderHeader() {
@@ -257,11 +582,19 @@ function renderHeader() {
 }
 function renderHome() {
   byId('family-date').textContent = dateText(now.date);
-  const daily = records('checks').get(now.date);
-  const week = counts(currentEntries(weekDates(now.date)));
-  byId('family-cards').innerHTML = members.map(({ id, name }) => {
+  const checks = records('checks');
+  const daily = checks.get(now.date);
+  const week = weekDates(now.date);
+  const entries = currentEntries(week);
+  const ranks = activityRanks([now.date], checks, entries);
+  const streaks = activityStreaks(checks, currentEntries());
+  byId('family-cards').innerHTML = activityTotals(week, checks, entries).map(member => {
+    const { id, name } = member;
     const total = periods.filter(period => checked(daily, period.id, id)).length;
+    const { rank } = ranks.find(result => result.id === id);
+    const { current, longest } = streaks.get(id);
     return `<article class="family-card ${id} ${total === 3 ? 'gleam' : ''}">
+      <span class="home-rank">${rankBadge(rank)}</span>
       <button class="photo-button" type="button" data-photo="${id}" aria-label="${name} 사진 올리기" ${busy('members', id) ? 'disabled' : ''}>
         ${avatar(id)}<span class="camera">${svg('camera')}</span>
       </button>
@@ -270,13 +603,17 @@ function renderHome() {
         const done = checked(daily, period.id, id);
         return `<span class="${done ? 'complete' : ''}" title="${period.name} ${done ? '완료' : '아직'}">${svg(period.icon)}<span>${period.name}</span><span class="sr-only"> ${done ? '완료' : '아직'}</span></span>`;
       }).join('')}</div>
-      <p class="card-count">${svg('book')} 필사 <strong>${week[id]}회</strong></p>
+      <p class="activity-count card-count"><span class="sr-only">이번 주 </span>${activityCounts(member, true)}</p>
+      <p class="streak-label">🔥 연속 ${current}일</p>
+      <button class="small-button character-button" type="button" data-character="${id}" aria-label="${name} · 내 캐릭터" ${busy('members', id) ? 'disabled' : ''}>
+        <span class="character-art">${animalImage(animalFor(member))}${animalCostume(longest)}</span> 내 캐릭터
+      </button>
     </article>`;
   }).join('');
 }
 function selectedPeriod() {
   return periods.find(period => period.id === activePeriod)
-    ?? periods.filter(period => period.hour <= now.hour).at(-1) ?? periods[0];
+    ?? periodAt(now.hour) ?? periods[0];
 }
 function topicsFor(id) {
   return [...records('topics')].filter(([, topic]) => topic.owner === id)
@@ -297,6 +634,7 @@ function renderPrayer() {
   const meditationOpen = reading.dataset.period !== period.id || (previousMeditation?.open ?? true);
   reading.dataset.period = period.id;
   const doc = records('checks').get(now.date);
+  const answers = records('answers');
   const unlocked = now.hour >= period.hour;
   const finished = me && checked(doc, period.id, me);
   byId('prayer-scene').dataset.scene = period.id;
@@ -337,16 +675,22 @@ function renderPrayer() {
     <div class="praying-members">${members.map(({ id, name }) => {
       const done = checked(doc, period.id, id);
       return `<div class="praying-member ${done ? 'complete' : ''}"><div class="shared-avatar">${avatar(id)}${done ? '<span aria-hidden="true">✦</span>' : ''}</div>
-        <strong>${name}</strong><small>${done ? '완료' : '아직'}</small></div>`;
+        <strong>${name}</strong><small>${done ? '완료' : '아직'}</small>
+        ${done ? prayerSticker(now.date, period.id, id) : ''}</div>`;
     }).join('')}</div>
     ${total === 4 ? '<p class="all-prayed">우리 가족 모두 함께 기도했어요!</p>' : ''}
   </section>`;
   byId('topic-list').innerHTML = steps().map(id => {
     const topics = topicsFor(id);
     return `<section class="topic-group"><h3>${memberName(id)}</h3>
-      ${topics.length ? topics.map(([key, topic]) => `<article class="topic-item"><p>${escapeHTML(topic.text)}</p>
+      ${topics.length ? topics.map(([key, topic]) => {
+        const answered = answers.has(key);
+        return `<article class="topic-item ${answered ? 'answered-topic' : ''}"><p>${escapeHTML(topic.text)}</p>
+        ${answered ? '<small>✨ 응답 기록 완료</small>' : ''}
         <div><button class="small-button" type="button" data-edit="${escapeHTML(key)}" ${busy('topics', key) ? 'disabled' : ''}>수정</button>
-        <button class="small-button" type="button" data-delete="${escapeHTML(key)}" ${busy('topics', key) ? 'disabled' : ''}>삭제</button></div></article>`).join('')
+        <button class="small-button" type="button" data-delete="${escapeHTML(key)}" ${busy('topics', key) ? 'disabled' : ''}>삭제</button>
+        ${answered ? '' : `<button class="small-button" type="button" data-answer="${escapeHTML(key)}">응답됐어요 ✨</button>`}</div></article>`;
+      }).join('')
         : '<p class="empty">아직 기도제목이 없어요.</p>'}
     </section>`;
   }).join('');
@@ -370,9 +714,10 @@ async function advancePrayer(expected) {
   }
   const field = period.id + '_' + id;
   const saved = await saveChange('checks', date, { [field]: true }, { patch: true, token: 'checks/' + date + '/' + field });
+  const rankCelebrated = celebrateRankChange();
   if (!saved || now.date !== date) return;
   const confirmedDay = confirmed.checks.get(date);
-  if (!celebrateFamily({ ...confirmedDay, [field]: false, [period.id]: [] }, confirmedDay)) {
+  if (!celebrateFamily({ ...confirmedDay, [field]: false, [period.id]: [] }, confirmedDay, rankCelebrated) && !rankCelebrated) {
     celebrate(memberName(id) + '의 ' + period.name + ' 기도가 저장됐어요! ✨');
   }
 }
@@ -381,7 +726,7 @@ function entryList(entries, empty) {
   return entries.length ? `<div class="entry-list">${entries.map(entry => `<article class="entry">
     <div>${avatar(entry.member)}<div><h3>${escapeHTML(entry.ref)}</h3>
     <small>${memberName(entry.member)} · ${shortDate.format(utcDate(entry.date))}</small></div></div>
-    <p>${escapeHTML(entry.text)}</p></article>`).join('')}</div>` : `<p class="empty">${empty}</p>`;
+    <p>${escapeHTML(entry.text)}</p>${stickerButton(entry.member, 'entries/' + entry.entryId)}</article>`).join('')}</div>` : `<p class="empty">${empty}</p>`;
 }
 function weeklyWriting(entries, dates, showStreak = false) {
   const totals = counts(entries);
@@ -398,13 +743,24 @@ function weeklyWriting(entries, dates, showStreak = false) {
 }
 function renderWriting() {
   const days = weekDates(now.date);
+  const entries = currentEntries();
+  const period = periodAt(now.hour);
+  const done = period && me && entries.some(entry => matchesWritingSlot(entry, { member: me, date: now.date, period: period.id }));
   byId('writing-date').textContent = dateText(now.date);
   const [ref, quote] = verses[utcDate(now.date).getUTCDay()];
   byId('daily-verse').innerHTML = `<p>${quote}</p><cite>${ref}</cite>`;
-  byId('save-entry').textContent = savingEntry ? '공유하는 중…' : me ? '필사 저장' : '내 이름 고르고 저장';
-  byId('save-entry').disabled = savingEntry;
-  byId('writing-stats').innerHTML = weeklyWriting(currentEntries(days), days, true);
-  byId('recent-entries').innerHTML = entryList(currentEntries().slice(0, 8), '첫 필사를 기다리고 있어요.');
+  const status = byId('writing-status');
+  const message = period
+    ? `${period.name} 필사 · ${done ? '작성 완료' : me ? '아직 쓰지 않았어요' : '이름을 고르면 작성 여부를 볼 수 있어요'}`
+    : '아침 필사는 오전 6시에 열려요. (한국 시간)';
+  if (status.textContent !== message) status.textContent = message;
+  status.classList.toggle('complete', Boolean(done));
+  const locked = savingEntry || !period || Boolean(done);
+  byId('verse-ref').readOnly = byId('verse-text').readOnly = locked;
+  byId('save-entry').textContent = savingEntry ? '공유하는 중…' : done ? '작성 완료' : me ? '필사 저장' : '내 이름 고르고 저장';
+  byId('save-entry').disabled = locked;
+  byId('writing-stats').innerHTML = weeklyWriting(entries.filter(entry => days.includes(entry.date)), days, true);
+  byId('recent-entries').innerHTML = entryList(entries.slice(0, 8), '첫 필사를 기다리고 있어요.');
 }
 function renderRecords() {
   const days = weekDates(now.date, weekOffset);
@@ -418,9 +774,222 @@ function renderRecords() {
       return `<tr><th scope="row">${name}</th>${week.map(number => `<td class="${number ? 'has-record' : ''}">${number || '–'}</td>`).join('')}
         <td><strong>${week.reduce((sum, number) => sum + number, 0)}</strong></td></tr>`;
     }).join('')}</tbody></table>`;
+  const prayerCheers = [...days].reverse().flatMap(date => periods.flatMap(period => members
+    .filter(({ id }) => id !== me && checked(checks.get(date), period.id, id))
+    .map(({ id, name }) => `<li><span>${shortDate.format(utcDate(date))} ${period.name} · ${name}</span>
+      ${prayerSticker(date, period.id, id)}</li>`))).join('');
+  const stickerHistory = byId('prayer-sticker-history');
+  stickerHistory.hidden = !prayerCheers;
+  byId('prayer-sticker-list').innerHTML = prayerCheers;
   const entries = currentEntries(days);
   byId('writing-history').innerHTML = weeklyWriting(entries, days);
   byId('record-entries').innerHTML = entries.length ? `<section class="panel"><h2>이번에 쓴 말씀</h2>${entryList(entries)}</section>` : '';
+  byId('record-answers').innerHTML = diaryAnswers();
+}
+
+function renderRace() {
+  const month = monthDates(now.date);
+  const lastMonth = monthDates(now.date, -1);
+  const checks = records('checks');
+  const entries = currentEntries();
+  const today = activityRanks([now.date], checks, entries);
+  const race = activityRanks(month, checks, entries, true);
+  const last = activityRanks(lastMonth, checks, entries, true);
+  const streaks = activityStreaks(checks, entries);
+  const goal = month.length * dailyGoal;
+  const prizes = prizeConfig();
+  const end = month.at(-1);
+  const daysLeft = month.length - Number(now.date.slice(-2));
+  byId('race-deadline').textContent = `${shortDate.format(utcDate(end))} 마감 · ${daysLeft ? daysLeft + '일 남음' : '오늘 마감'} · 목표 ${goal}점`;
+
+  const lanes = byId('race-lanes');
+  const markup = members.map(({ id }) => {
+    const member = race.find(result => result.id === id);
+    const { name, score, rank } = member;
+    const leading = rank === 1;
+    const ahead = race.findLast(result => result.score > score);
+    const placeText = ahead ? `${ahead.rank}등까지 ${ahead.score - score}점`
+      : race[1].score === score ? '공동 1등' : '현재 1등';
+    const progress = Math.min(100, score / goal * 100);
+    return `<li class="race-lane ${leading ? 'race-leader' : ''}" style="--progress:${progress}%">
+      <div class="lane-heading">
+        <span class="activity-count">${activityCounts(member)}<span class="bonus-label">보너스 +${member.bonus}점</span></span>
+        <p class="lane-gap">${placeText}</p>
+      </div>
+      <div class="race-track" aria-hidden="true">
+        <div class="race-course">
+          <div class="race-runner">
+            ${leading ? '<span class="runner-rays"></span><span class="runner-crown">👑</span>' : ''}
+            <span class="runner-dust"><i></i><i></i><i></i></span>
+            ${animalImage(animalFor(member))}${animalCostume(streaks.get(id).longest)}${avatar(id)}
+          </div>
+        </div>
+        <span class="race-finish"><span class="finish-trophy">🏆</span></span>
+      </div>
+      <div class="race-award-track"><p class="race-award">
+        <strong>${name} ${score}점</strong> · ${rank}등 ${prizeLabel(prizes, rank)}
+      </p></div>
+    </li>`;
+  }).join('');
+  const playIntro = raceNeedsIntro && scoresLoaded();
+  if (lastRaceMarkup !== markup || playIntro) {
+    lanes.classList.toggle('race-intro', playIntro);
+    lanes.innerHTML = markup;
+    lastRaceMarkup = markup;
+    if (playIntro) raceNeedsIntro = false;
+  }
+
+  byId('today-ranks').innerHTML = today.filter(member => member.rank <= 3).map(member => `
+    <li class="today-rank rank-${member.rank}">
+      <span class="today-place">${rankBadge(member.rank)} <strong>${member.name}</strong> <b>${member.score}점</b></span>
+      <span class="activity-count">${activityCounts(member)}</span>
+    </li>`).join('');
+  byId('edit-prizes').hidden = !canEditPrizes();
+  byId('edit-prizes').disabled = busy('prizes', 'config');
+  byId('prize-table').innerHTML = prizes.map((_, index) => `
+    <tr><th scope="row">${index + 1}등</th><td>${prizeLabel(prizes, index + 1)}</td></tr>`).join('');
+  byId('last-results').innerHTML = last.map(({ name, rank, score }) => `
+    <tr><td>${rank}등</td><th scope="row">${name}<small>${score}점</small></th>
+      <td>${prizeLabel(prizes, rank)}</td></tr>`).join('');
+}
+
+function missionConfig(config = records('mission').get('config')) {
+  return {
+    goal: Number.isSafeInteger(config?.goal) && config.goal > 0 ? config.goal : missionDefaults.goal,
+    prize: typeof config?.prize === 'string' && config.prize.trim() ? config.prize : missionDefaults.prize
+  };
+}
+function missionResult(days, checks, entries, config) {
+  const score = activityRanks(days, checks, entries).reduce((sum, member) => sum + member.score, 0);
+  return { week: days[0], score, ...config, success: score >= config.goal };
+}
+function celebrateMission(result) {
+  if (document.hidden || readLocal('missionCelebrated', '') === result.week) return;
+  writeLocal('missionCelebrated', result.week);
+  celebrate('가족 팀 미션 성공! ' + result.prize, true);
+}
+async function reconcileMission(week, previous) {
+  missionHistoryLoading = true;
+  try {
+    // 주간 결과는 캐시 대신 공유 저장소를 다시 확인한 후 확정해요.
+    const snapshots = await Promise.all(['checks', 'entries', 'mission'].map(type => db.collection(type).get()));
+    if (snapshots.some(snapshot => snapshot.metadata.fromCache)) return;
+    const [checks, entries, mission] = snapshots.map(snapshot => new Map(snapshot.docs.map(doc => [doc.id, doc.data()])));
+    if (week[0] !== weekDates(now.date, 0, 1)[0]) return;
+    const config = missionConfig(mission.get('config') ?? null);
+    for (const days of [previous, week]) {
+      const saved = mission.get(days[0]);
+      if (saved) {
+        confirmed.mission.set(days[0], saved);
+        if (days === week && saved.success) celebrateMission(saved);
+        continue;
+      }
+      if (records('mission').has(days[0])) continue;
+      const result = missionResult(days, checks, [...entries.values()], config);
+      if (days === previous || result.success) {
+        const stored = await saveChange('mission', result.week, result);
+        if (stored && days === week) celebrateMission(result);
+      }
+    }
+    if (page === 'more') renderMore();
+  } catch {
+    // 연결이 돌아오면 다음 기록 확인에서 다시 시도해요.
+  } finally { missionHistoryLoading = false; }
+}
+function syncMission() {
+  if (document.hidden || !scoresLoaded() || !loaded.has('mission')) return;
+  const week = weekDates(now.date, 0, 1);
+  const previous = weekDates(now.date, -1, 1);
+  const saved = confirmed.mission.get(week[0]);
+  if (saved?.success) celebrateMission(saved);
+  if (missionHistoryLoading) return;
+  const needsResult = !records('mission').has(previous[0]);
+  const reached = !saved && missionResult(week, confirmed.checks, [...confirmed.entries.values()],
+    missionConfig(confirmed.mission.get('config') ?? null)).success;
+  if (needsResult || reached) void reconcileMission(week, previous);
+}
+function renderMission() {
+  const days = weekDates(now.date, 0, 1);
+  const store = records('mission');
+  const achieved = store.get(days[0]);
+  const config = missionConfig(achieved?.success ? achieved : store.get('config'));
+  const { goal, prize, score, success } = missionResult(days, records('checks'), currentEntries(days), config);
+  const previous = store.get(weekDates(now.date, -1, 1)[0]);
+  byId('mission-content').innerHTML = `
+    <p class="table-note">${shortDate.format(utcDate(days[0]))} ~ ${shortDate.format(utcDate(days.at(-1)))} · 월~일 기도·필사 점수</p>
+    <p class="mission-total">모두 합쳐 <strong>${score}/${goal}점</strong></p>
+    <progress class="mission-progress" aria-label="가족 팀 미션 진행률" max="${goal}" value="${Math.min(score, goal)}"></progress>
+    <p>${achieved?.success || success ? '🎉 미션 성공 · ' : '성공 상품 · '}${escapeHTML(prize)}</p>
+    <p class="table-note">${previous ? `지난주 ${previous.success ? '성공' : '목표 미달'} · ${Number(previous.score)}/${Number(previous.goal)}점` : '지난주 결과를 확인하고 있어요.'}</p>`;
+}
+
+function makeQuiz(date, member) {
+  const wordsIn = text => [...text.matchAll(/[\p{L}\p{N}]+/gu)];
+  const fallback = verses.map(([ref, text]) => ({ ref, text }));
+  const entries = currentEntries(weekDates(date, 0, 1)).filter(entry =>
+    entry.date <= date && typeof entry.text === 'string' && wordsIn(entry.text).length >= 3);
+  const pool = entries.length ? entries : fallback;
+  const seed = Array.from(date + member).reduce((value, character) => (value * 31 + character.charCodeAt(0)) >>> 0, 19);
+  const { ref, text } = pool[seed % pool.length];
+  const words = wordsIn(text);
+  const stride = Math.floor(words.length / 3);
+  const blanks = [0, 1, 2].map(index => (seed + index * stride) % words.length).sort((a, b) => a - b);
+  const dictionary = [...new Set([...words, ...fallback.flatMap(({ text }) => wordsIn(text))].map(match => match[0]))];
+  let cursor = 0;
+  const questions = blanks.map((position, index) => {
+    const match = words[position];
+    const answer = match[0];
+    const before = text.slice(cursor, match.index);
+    cursor = match.index + answer.length;
+    const distractors = dictionary.filter(word => word !== answer);
+    const options = Array.from({ length: 3 }, (_, offset) => distractors[(seed + index * 7 + offset) % distractors.length]);
+    const correct = (seed + index) % 4;
+    options.splice(correct, 0, answer);
+    return { before, options, correct };
+  });
+  return { date, member, ref, questions, tail: text.slice(cursor) };
+}
+function renderQuiz() {
+  const region = byId('quiz-content');
+  if (!me) {
+    region.innerHTML = '<button class="small-button" type="button" data-quiz-identity>내 이름 고르고 퀴즈 풀기</button>';
+    return;
+  }
+  const key = now.date + '_' + me;
+  const result = records('quiz').get(key);
+  if (result) {
+    region.innerHTML = result.correct
+      ? '<p class="quiz-result">🎉 세 문제 정답! 보너스 1점을 받았어요.</p>'
+      : `<p class="quiz-result">오늘 퀴즈를 마쳤어요. ${Number(result.matched)} / 3 정답</p>`;
+    return;
+  }
+  if (!loaded.has('entries') && !failedReads.has('entries')) {
+    region.innerHTML = '<p class="empty">이번 주 필사 기록을 불러오는 중이에요.</p>';
+    return;
+  }
+  if (quizRound?.date !== now.date || quizRound.member !== me) quizRound = makeQuiz(now.date, me);
+  if (region.querySelector('#quiz-form')?.dataset.round === key) return;
+  region.innerHTML = `<form id="quiz-form" data-round="${key}">
+    <p class="table-note">하루 한 번, 빈칸 세 개를 모두 맞히면 보너스 1점이에요.</p>
+    <strong>${escapeHTML(quizRound.ref)}</strong>
+    <p class="quiz-verse">${quizRound.questions.map(({ before, options }, index) => `${escapeHTML(before)}
+      <select name="answer" aria-label="${index + 1}번 빈칸" required>
+        <option value="">${index + 1}번 빈칸</option>${options.map((word, choice) => `<option value="${choice}">${escapeHTML(word)}</option>`).join('')}
+      </select>`).join('')}${escapeHTML(quizRound.tail)}</p>
+    <button class="primary" type="submit">정답 확인</button>
+  </form>`;
+}
+function renderMore() {
+  byId('more-answers-list').innerHTML = diaryAnswers();
+  renderQuiz();
+  renderMission();
+  byId('parent-settings').hidden = !canEditPrizes();
+  byId('parent-settings-hint').hidden = canEditPrizes();
+  const events = familyEvents().sort(([, a], [, b]) => a.month - b.month || a.day - b.day);
+  byId('event-list').innerHTML = events.length ? `<ul class="family-list">${events.map(([id, event]) => `<li class="event-list-item">
+    <span><strong>${eventIcon(event)} ${escapeHTML(eventName(event))}</strong><small> ${event.month}월 ${event.day}일</small></span>
+    ${canEditPrizes() ? `<button class="small-button" type="button" data-edit-event="${escapeHTML(id)}">수정</button>` : ''}
+  </li>`).join('')}</ul>` : '<p class="empty">등록된 생일·기념일이 없어요.</p>';
 }
 
 function render() {
@@ -428,13 +997,23 @@ function render() {
   if (page === 'family') renderHome();
   if (page === 'prayer') renderPrayer();
   if (page === 'writing') renderWriting();
-  if (page === 'records') renderRecords();
+  if (page === 'records') {
+    renderRace();
+    renderRecords();
+  }
+  if (page === 'more') renderMore();
+  if (page === 'family' || page === 'prayer') renderEventNotices();
+  if (page === 'family' || page === 'more') renderThanks();
 }
 function showPage() {
   const hash = location.hash.slice(1);
-  const next = pages.includes(hash) ? hash : 'family';
+  const next = hash === 'rankings' ? 'records' : pages.includes(hash) ? hash : 'family';
   if (next !== page) {
-    playSound('drop');
+    if (next === 'records') raceNeedsIntro = true;
+    else {
+      stopRaceMusic();
+      playSound('drop');
+    }
     window.scrollTo(0, 0);
   }
   page = next;
@@ -450,6 +1029,17 @@ function openIdentity() {
     `<button class="identity-option" data-member="${id}" type="button" aria-pressed="${id === me}">${avatar(id)}<strong>${name}</strong></button>`
   )).join('');
   if (!byId('identity-dialog').open) byId('identity-dialog').showModal();
+}
+function openAnimal(id) {
+  const member = members.find(member => member.id === id);
+  const selected = animalFor(member);
+  animalOwner = id;
+  byId('animal-title').textContent = member.name + '의 캐릭터';
+  byId('animal-options').innerHTML = Object.entries(animals).map(([animal, name]) => `
+    <button class="identity-option" type="button" data-animal="${animal}" aria-pressed="${animal === selected}">
+      ${animalImage(animal)}<strong>${name}</strong>
+    </button>`).join('');
+  byId('animal-dialog').showModal();
 }
 function openTopic(id) {
   const old = id ? records('topics').get(id) : null;
@@ -468,6 +1058,70 @@ function openDelete(id) {
   deleteId = id;
   byId('delete-preview').textContent = topic.text;
   byId('delete-dialog').showModal();
+}
+function openSticker(to, target) {
+  if (!me) { openIdentity(); return; }
+  if (to === me || !validStickerTarget({ to, target })) return;
+  stickerTarget = { from: me, to, target };
+  byId('sticker-title').textContent = memberName(to) + '에게 응원 보내기';
+  byId('sticker-options').innerHTML = stickerKinds.map((kind, index) =>
+    `<button class="small-button" type="button" data-sticker="${index}">${kind}</button>`).join('');
+  byId('sticker-dialog').showModal();
+}
+function openAnswer(id) {
+  const topic = records('topics').get(id);
+  if (!topic || records('answers').has(id) || busy('answers', id)) return;
+  if (!me) { openIdentity(); return; }
+  answerTopic = id;
+  byId('answer-topic').textContent = topic.text;
+  byId('answer-text').value = '';
+  byId('answer-dialog').showModal();
+}
+function openThanks() {
+  refreshSchedule();
+  if (now.hour < periods.at(-1).hour) return;
+  if (!me) { openIdentity(); return; }
+  if (records('thanks').has(now.date + '_' + me)) return;
+  byId('thanks-text').value = '';
+  byId('thanks-dialog').showModal();
+}
+function showEventFields() {
+  const birthday = byId('event-kind').value === 'birthday';
+  byId('event-member-field').hidden = !birthday;
+  byId('event-name-field').hidden = birthday;
+}
+function openEvent(id) {
+  if (!canEditPrizes() || byId('event-form').querySelector('[type="submit"]').disabled) return;
+  const event = id ? records('events').get(id) : null;
+  if (id && (!event || busy('events', id))) return;
+  editingEvent = id;
+  byId('event-kind').value = event?.kind ?? 'birthday';
+  byId('event-kind').disabled = Boolean(event);
+  byId('event-member').innerHTML = members.map(({ id, name }) => `<option value="${id}">${name}</option>`).join('');
+  byId('event-member').value = event?.member ?? members[0].id;
+  byId('event-member').disabled = Boolean(event);
+  byId('event-name').value = event?.title ?? '';
+  byId('event-month').value = event?.month ?? '';
+  byId('event-day').value = event?.day ?? '';
+  byId('delete-event').hidden = !event;
+  showEventFields();
+  byId('event-dialog').showModal();
+}
+async function existingSharedRecord(type, id) {
+  const existing = await db.doc(type + '/' + id).get();
+  if (existing.exists) {
+    confirmed[type].set(id, existing.data());
+    render();
+  }
+  return existing.exists || records(type).has(id);
+}
+async function saveFromForm(form, task) {
+  const button = form.querySelector('[type="submit"]');
+  if (button.disabled) return;
+  button.disabled = true;
+  try { await task(); }
+  catch { announce('공유 기록을 확인하지 못했어요. 다시 시도해 주세요.'); }
+  finally { button.disabled = false; }
 }
 async function resizePhoto(file) {
   const url = URL.createObjectURL(file);
@@ -492,23 +1146,180 @@ async function resizePhoto(file) {
   }
 }
 
-byId('navigation').querySelectorAll('a').forEach(link => link.insertAdjacentHTML('afterbegin', svg(link.dataset.icon)));
+byId('navigation').querySelectorAll('[data-icon]').forEach(link => link.insertAdjacentHTML('afterbegin', svg(link.dataset.icon)));
+byId('navigation').querySelector('[href="#records"]').addEventListener('click', event => {
+  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  playRaceMusic();
+  if (page === 'records') {
+    raceNeedsIntro = true;
+    renderRace();
+    window.scrollTo(0, 0);
+  }
+});
 byId('identity').addEventListener('click', openIdentity);
 byId('identity-options').addEventListener('click', event => {
   const choice = event.target.closest('[data-member]');
   if (!choice) return;
   me = choice.dataset.member;
   writeLocal('member', me);
+  celebrateRankChange();
   byId('identity-dialog').close();
   render();
+  receiveStickers();
 });
 byId('sound').addEventListener('click', () => {
   muted = !muted;
   writeLocal('mute', muted);
   renderHeader();
-  playSound('drop');
+  if (muted) {
+    stickerSoundPending = false;
+    stopRaceMusic();
+  }
+  else if (page === 'records') playRaceMusic();
+  else playSound('drop');
+});
+byId('main').addEventListener('click', event => {
+  const button = event.target.closest('button');
+  if (!button) return;
+  if (button.dataset.cheerTarget) openSticker(button.dataset.cheerTo, button.dataset.cheerTarget);
+  if ('openThanks' in button.dataset) openThanks();
+  if ('quizIdentity' in button.dataset) openIdentity();
+  if (button.dataset.editEvent) openEvent(button.dataset.editEvent);
+  if (button.dataset.jump) {
+    const section = byId(button.dataset.jump);
+    section.focus({ preventScroll: true });
+    section.scrollIntoView({ block: 'start' });
+  }
+});
+for (const gesture of ['pointerdown', 'keydown']) {
+  document.addEventListener(gesture, event => {
+    if (!stickerSoundPending || event.target.closest?.('#sound')) return;
+    stickerSoundPending = false;
+    playSound('grand');
+  });
+}
+byId('sticker-options').addEventListener('click', async event => {
+  const choice = event.target.closest('[data-sticker]');
+  const target = stickerTarget;
+  const kind = stickerKinds[Number(choice?.dataset.sticker)];
+  if (!kind || !target || target.from !== me || target.to === me || !validStickerTarget(target)) return;
+  const buttons = byId('sticker-options').querySelectorAll('button');
+  buttons.forEach(button => { button.disabled = true; });
+  const saved = await saveChange('cheers', crypto.randomUUID(), { ...target, kind, at: Date.now() });
+  buttons.forEach(button => { button.disabled = false; });
+  if (saved) {
+    if (stickerTarget === target) byId('sticker-dialog').close();
+    announce('응원 스티커를 보냈어요!');
+  }
+});
+byId('answer-form').addEventListener('submit', event => {
+  event.preventDefault();
+  const id = answerTopic;
+  const topic = records('topics').get(id);
+  const text = byId('answer-text').value.trim();
+  if (!me || !topic || !text || text.length > 200) return;
+  void saveFromForm(event.target, async () => {
+    if (await existingSharedRecord('answers', id)) {
+      announce('이 기도제목의 응답이 이미 기록됐어요.');
+      byId('answer-dialog').close();
+      return;
+    }
+    if (await saveChange('answers', id, { topicId: id, owner: topic.owner, text, at: Date.now() })) {
+      byId('answer-dialog').close();
+      celebrate('기도 응답을 기록했어요! ✨');
+    }
+  });
+});
+byId('thanks-form').addEventListener('submit', event => {
+  event.preventDefault();
+  const { date, hour } = seoulNow();
+  const member = me;
+  const id = date + '_' + member;
+  const text = byId('thanks-text').value.trim();
+  if (!member || hour < periods.at(-1).hour || !text || text.length > 100) return;
+  void saveFromForm(event.target, async () => {
+    if (await existingSharedRecord('thanks', id)) {
+      announce('오늘 감사 한 줄을 이미 썼어요.');
+      byId('thanks-dialog').close();
+      return;
+    }
+    if (await saveChange('thanks', id, { date, member, text, at: Date.now() })) {
+      byId('thanks-dialog').close();
+      if (!celebrateRankChange()) celebrate('감사 한 줄을 저장했어요! 보너스 +1점 ✨');
+    }
+  });
+});
+byId('add-event').addEventListener('click', () => openEvent());
+byId('event-kind').addEventListener('change', showEventFields);
+byId('event-form').addEventListener('submit', event => {
+  event.preventDefault();
+  if (!canEditPrizes()) return;
+  const kind = byId('event-kind').value;
+  const member = byId('event-member').value;
+  const title = byId('event-name').value.trim();
+  const month = byId('event-month').valueAsNumber;
+  const day = byId('event-day').valueAsNumber;
+  const birthday = kind === 'birthday';
+  if (!validEventDate(month, day) || (birthday ? !members.some(person => person.id === member) : !title || title.length > 60)) {
+    announce('이름과 달력에 있는 월·일을 입력해 주세요.');
+    return;
+  }
+  const id = editingEvent ?? (birthday ? 'birthday_' + member : crypto.randomUUID());
+  const data = { kind, month, day, ...(birthday ? { member } : { title }) };
+  void saveFromForm(event.target, async () => {
+    if (await saveChange('events', id, data)) {
+      byId('event-dialog').close();
+      announce('생일·기념일을 저장했어요.');
+    }
+  });
+});
+byId('delete-event').addEventListener('click', async () => {
+  if (!canEditPrizes() || !editingEvent || busy('events', editingEvent)) return;
+  if (await saveChange('events', editingEvent, null)) {
+    byId('event-dialog').close();
+    announce('생일·기념일을 삭제했어요.');
+  }
+});
+byId('edit-mission').addEventListener('click', () => {
+  if (!canEditPrizes() || busy('mission', 'config')) return;
+  const { goal, prize } = missionConfig();
+  byId('mission-goal').value = goal;
+  byId('mission-prize').value = prize;
+  byId('mission-dialog').showModal();
+});
+byId('mission-form').addEventListener('submit', event => {
+  event.preventDefault();
+  if (!canEditPrizes()) return;
+  const goal = byId('mission-goal').valueAsNumber;
+  const prize = byId('mission-prize').value.trim();
+  if (!Number.isSafeInteger(goal) || goal < 1 || !prize || prize.length > 120) return;
+  void saveFromForm(event.target, async () => {
+    if (await saveChange('mission', 'config', { goal, prize })) {
+      byId('mission-dialog').close();
+      announce('팀 미션 설정을 저장했어요.');
+    }
+  });
+});
+byId('quiz-content').addEventListener('submit', event => {
+  event.preventDefault();
+  const { date } = seoulNow();
+  const round = quizRound;
+  if (!me || round?.date !== date || round.member !== me) { refreshSchedule(); return; }
+  const answers = new FormData(event.target).getAll('answer');
+  if (answers.length !== 3 || answers.some(value => !/^[0-3]$/.test(value))) return;
+  const matched = answers.filter((value, index) => Number(value) === round.questions[index].correct).length;
+  const id = date + '_' + me;
+  void saveFromForm(event.target, async () => {
+    if (await existingSharedRecord('quiz', id)) { announce('오늘 퀴즈를 이미 마쳤어요.'); return; }
+    const correct = matched === 3;
+    const saved = await saveChange('quiz', id, { date, member: round.member, ref: String(round.ref ?? '').slice(0, 120), correct, matched, at: Date.now() });
+    if (saved && correct && !celebrateRankChange()) celebrate('말씀 암송 퀴즈 정답! 보너스 +1점 ✨');
+    if (!saved) byId('quiz-form')?.querySelectorAll('select').forEach((select, index) => { select.value = answers[index]; });
+  });
 });
 byId('family-cards').addEventListener('click', event => {
+  const character = event.target.closest('[data-character]');
+  if (character) { openAnimal(character.dataset.character); return; }
   const button = event.target.closest('[data-photo]');
   if (!button) return;
   photoOwner = button.dataset.photo;
@@ -521,9 +1332,47 @@ byId('photo-file').addEventListener('change', async event => {
   if (!file || !id) return;
   try {
     const photo = await resizePhoto(file);
-    if (await saveChange('members', id, { name: memberName(id), photo })) announce(memberName(id) + ' 사진을 저장했어요.');
+    if (await saveChange('members', id, { name: memberName(id), photo }, { patch: true, token: 'members/' + id + '/photo' })) {
+      announce(memberName(id) + ' 사진을 저장했어요.');
+    }
   } catch {
     announce('사진을 열 수 없어요. 다른 사진을 선택해 주세요.');
+  }
+});
+byId('animal-options').addEventListener('click', async event => {
+  const choice = event.target.closest('[data-animal]');
+  const id = animalOwner;
+  if (!choice || busy('members', id)) return;
+  const options = byId('animal-options').querySelectorAll('button');
+  options.forEach(button => { button.disabled = true; });
+  const saved = await saveChange('members', id, { animal: choice.dataset.animal }, { patch: true });
+  options.forEach(button => { button.disabled = false; });
+  if (saved) {
+    if (animalOwner === id) byId('animal-dialog').close();
+    announce(memberName(id) + '의 캐릭터를 저장했어요.');
+  }
+});
+byId('edit-prizes').addEventListener('click', () => {
+  if (!canEditPrizes() || busy('prizes', 'config')) return;
+  const prizes = prizeConfig();
+  byId('prize-form').querySelectorAll('[name="prize"]').forEach((input, index) => { input.value = prizes[index]; });
+  byId('prize-dialog').showModal();
+});
+byId('prize-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  if (!canEditPrizes() || busy('prizes', 'config')) return;
+  const prizes = new FormData(event.target).getAll('prize').map(value => value.trim());
+  if (prizes.some(prize => !prize)) {
+    announce('1등부터 4등까지 상품을 모두 입력해 주세요.');
+    return;
+  }
+  const submit = event.target.querySelector('[type="submit"]');
+  submit.disabled = true;
+  const saved = await saveChange('prizes', 'config', { prizes });
+  submit.disabled = false;
+  if (saved) {
+    byId('prize-dialog').close();
+    announce('상품 안내를 저장했어요.');
   }
 });
 byId('periods').addEventListener('click', event => {
@@ -546,6 +1395,7 @@ byId('topic-list').addEventListener('click', event => {
   if (!button) return;
   if (button.dataset.edit) openTopic(button.dataset.edit);
   if (button.dataset.delete) openDelete(button.dataset.delete);
+  if (button.dataset.answer) openAnswer(button.dataset.answer);
 });
 document.querySelectorAll('[data-close]').forEach(button => button.addEventListener('click', () => {
   if (button.dataset.close === 'topic-dialog') topicDraft = null;
@@ -589,27 +1439,48 @@ let entryAttempt;
 writingForm.addEventListener('submit', async event => {
   event.preventDefault();
   if (savingEntry) return;
-  if (!me) { openIdentity(); return; }
+  const at = Date.now();
+  const { date, hour } = seoulNow(at);
+  const period = periodAt(hour);
   refreshSchedule();
+  if (!period) { announce('아침 필사는 오전 6시에 열려요.'); return; }
+  if (!me) { openIdentity(); return; }
+  const slot = { member: me, date, period: period.id };
+  if (currentEntries([date]).some(entry => matchesWritingSlot(entry, slot))) {
+    announce(period.name + ' 필사는 이미 썼어요.');
+    return;
+  }
   const form = new FormData(writingForm);
   const ref = form.get('ref').trim();
   const text = form.get('text').trim();
   if (!ref || !text) { announce('구절과 본문을 모두 써 주세요.'); return; }
-  const data = { member: me, date: now.date, ref, text };
-  const fingerprint = JSON.stringify(data);
-  if (entryAttempt?.fingerprint !== fingerprint) entryAttempt = { fingerprint, id: crypto.randomUUID(), at: Date.now() };
   savingEntry = true;
-  byId('verse-ref').readOnly = byId('verse-text').readOnly = true;
-  const saved = await saveChange('entries', entryAttempt.id, { ...data, at: entryAttempt.at });
-  savingEntry = false;
-  byId('verse-ref').readOnly = byId('verse-text').readOnly = false;
-  if (saved) {
-    writingForm.reset();
-    entryDraft = false;
-    entryAttempt = null;
-    celebrate(memberName(data.member) + '의 필사를 저장했어요! ✨');
-  }
   render();
+  try {
+    const snapshot = await db.collection('entries').where('date', '==', date).where('member', '==', slot.member).get();
+    const existing = snapshot.docs.find(doc => matchesWritingSlot(doc.data(), slot));
+    if (existing) {
+      confirmed.entries.set(existing.id, existing.data());
+      announce(period.name + ' 필사는 이미 썼어요.');
+      return;
+    }
+    const data = { ...slot, ref, text };
+    const fingerprint = JSON.stringify(data);
+    if (entryAttempt?.fingerprint !== fingerprint) entryAttempt = { fingerprint, id: crypto.randomUUID(), at };
+    const saved = await saveChange('entries', entryAttempt.id, { ...data, at: entryAttempt.at });
+    const rankCelebrated = celebrateRankChange();
+    if (saved) {
+      writingForm.reset();
+      entryDraft = false;
+      entryAttempt = null;
+      if (!rankCelebrated) celebrate(memberName(slot.member) + '의 필사를 저장했어요! ✨');
+    }
+  } catch {
+    announce('공유 저장소에서 필사 기록을 확인하지 못했어요. 다시 시도해 주세요.');
+  } finally {
+    savingEntry = false;
+    render();
+  }
 });
 byId('previous-week').addEventListener('click', () => { weekOffset -= 1; playSound('drop'); renderRecords(); });
 byId('next-week').addEventListener('click', () => { weekOffset = Math.min(0, weekOffset + 1); playSound('drop'); renderRecords(); });
@@ -623,7 +1494,10 @@ function refreshSchedule() {
     celebrated.clear();
   }
   now = next;
+  celebrateRankChange();
   render();
+  celebrateEvents();
+  syncMission();
 }
 
 const appVersion = document.querySelector('meta[name="app-version"]').content;
@@ -651,33 +1525,48 @@ async function refreshPublishedApp() {
 window.addEventListener('hashchange', showPage);
 window.addEventListener('focus', refreshSchedule);
 document.addEventListener('visibilitychange', refreshSchedule);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) return;
+  receiveStickers();
+  celebrateEvents();
+  syncMission();
+});
 setInterval(refreshSchedule, 5000);
 window.addEventListener('pageshow', refreshPublishedApp);
+window.addEventListener('pagehide', stopRaceMusic);
 document.addEventListener('visibilitychange', refreshPublishedApp);
 document.querySelectorAll('dialog').forEach(dialog => dialog.addEventListener('close', refreshPublishedApp));
 if (appVersion) setInterval(refreshPublishedApp, 30000);
 
 showPage();
 function acceptSnapshot(type, snapshot) {
+  refreshSchedule();
   const before = type === 'checks' ? confirmed.checks.get(now.date) : undefined;
   confirmed[type] = new Map(snapshot.docs.map(doc => [doc.id, doc.data()]));
+  loaded.add(type);
+  const rankCelebrated = scoreTypes.includes(type) && celebrateRankChange();
   if (!snapshot.metadata.fromCache) {
     failedReads.delete(type);
-    if (type === 'checks' && loadedChecks) celebrateFamily(before, confirmed.checks.get(now.date));
+    if (type === 'checks' && loadedChecks) celebrateFamily(before, confirmed.checks.get(now.date), rankCelebrated);
   }
   if (type === 'checks') loadedChecks = true;
   render();
+  if (type === 'cheers') receiveStickers();
+  if (type === 'events') celebrateEvents();
+  if (type === 'checks' || type === 'entries' || type === 'mission') syncMission();
 }
 
 for (const type of types) {
   db.collection(type).onSnapshot(snapshot => acceptSnapshot(type, snapshot), () => {
     failedReads.add(type);
-    renderHeader();
+    if (type === 'entries' && page === 'more') render();
+    else renderHeader();
   });
 }
 
 function checkReconnection() {
   if (document.hidden) return;
+  syncMission();
   // 동일한 내용으로 다시 연결되면 구독 콜백이 생략될 수 있다.
   for (const type of failedReads) {
     void db.collection(type).get().then(snapshot => {
