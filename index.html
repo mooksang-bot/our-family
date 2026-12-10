@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#fff5e9">
+  <meta name="app-version" content="300cbb29453c3cd5">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>우리 가족</title>
+  <link rel="manifest" href="app.webmanifest">
+  <link rel="apple-touch-icon" href="assets/icon-192.webp">
+  <link rel="stylesheet" href="style.css">
+  <script src="shared-db.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <div class="app">
+    <header class="top">
+      <a class="brand" href="#family" aria-label="우리 가족 홈"><img src="assets/icon-192.webp" alt="" width="48" height="48"><span>우리 가족</span></a>
+      <div class="top-actions">
+        <button class="identity" id="identity" type="button"></button>
+        <button class="sound icon-button" id="sound" type="button" aria-label="소리 끄기"></button>
+      </div>
+    </header>
+    <p class="connection" id="connection" role="status" hidden>공유 저장소에 연결하지 못했어요. 연결되는 대로 다시 불러올게요.</p>
+    <main id="main">
+      <section id="page-family" aria-labelledby="family-title">
+        <div class="hero home-hero">
+          <div class="hero-copy">
+            <p class="hero-note" id="family-date"></p>
+            <h1 id="family-title">우리 가족</h1>
+            <p class="hero-sub">함께 기도하고<br>말씀을 마음에 써요.</p>
+          </div>
+          <img class="mascot lamb" src="assets/lamb.webp" alt="" fetchpriority="high">
+        </div>
+        <div class="section-head"><h2>우리 식구</h2><span>오늘의 기도 · 이번 주 필사</span></div>
+        <div class="family-grid" id="family-cards"></div>
+      </section>
+
+      <section id="page-prayer" aria-labelledby="prayer-title" hidden>
+        <div class="hero prayer-hero" id="prayer-scene">
+          <div class="hero-copy"><p class="hero-note" id="prayer-note"></p><h1 id="prayer-title">기도 수첩</h1></div>
+          <img class="mascot dove" src="assets/dove.webp" alt="">
+        </div>
+        <div class="periods" id="periods" role="group" aria-label="기도 시간"></div>
+        <div id="prayer-reading"></div>
+        <div id="prayer-family"></div>
+
+        <section class="topics">
+          <div class="section-head"><h2>가족 기도제목</h2><button class="small-button" id="add-topic" type="button">＋ 추가</button></div>
+          <div id="topic-list"></div>
+        </section>
+      </section>
+
+      <section id="page-writing" aria-labelledby="writing-title" hidden>
+        <div class="hero writing-hero">
+          <div class="hero-copy"><p class="hero-note" id="writing-date"></p><h1 id="writing-title">성경 필사</h1></div>
+          <img class="mascot lamb" src="assets/lamb.webp" alt="">
+        </div>
+        <section class="panel">
+          <h2>오늘 말씀 쓰기</h2>
+          <blockquote class="daily-verse" id="daily-verse"></blockquote>
+          <form id="writing-form">
+            <label for="verse-ref">구절</label>
+            <input id="verse-ref" name="ref" maxlength="120" placeholder="예) 시편 119:105" required>
+            <label for="verse-text">본문</label>
+            <textarea id="verse-text" name="text" maxlength="6000" rows="4" placeholder="말씀을 한 글자씩 써 보세요." required></textarea>
+            <button class="primary" type="submit" id="save-entry">필사 저장</button>
+          </form>
+        </section>
+        <section class="panel"><h2>이번 주 필사</h2><div id="writing-stats"></div></section>
+        <section class="panel"><h2>최근 필사</h2><div id="recent-entries"></div></section>
+      </section>
+
+      <section id="page-records" aria-labelledby="records-title" hidden>
+        <div class="hero records-hero">
+          <div class="hero-copy"><p class="hero-note">기도와 말씀</p><h1 id="records-title">가족 기록</h1></div>
+          <img class="mascot dove" src="assets/dove.webp" alt="">
+        </div>
+        <div class="week-controls">
+          <button class="icon-button" id="previous-week" aria-label="이전 주" type="button">‹</button>
+          <p id="week-label" aria-live="polite"></p>
+          <button class="icon-button" id="next-week" aria-label="다음 주" type="button">›</button>
+        </div>
+        <section class="panel"><h2>주간 기도 완료</h2><div id="prayer-history"></div></section>
+        <section class="panel"><h2>주간 필사</h2><div id="writing-history"></div></section>
+        <div id="record-entries"></div>
+      </section>
+    </main>
+    <nav class="dock" aria-label="앱 메뉴" id="navigation">
+      <a href="#family" data-icon="home"><span>우리 가족</span></a>
+      <a href="#prayer" data-icon="prayer"><span>기도</span></a>
+      <a href="#writing" data-icon="book"><span>필사</span></a>
+      <a href="#records" data-icon="records"><span>기록</span></a>
+    </nav>
+  </div>
+
+  <input type="file" id="photo-file" accept="image/*" hidden>
+  <dialog id="identity-dialog" aria-labelledby="identity-title">
+    <h2 id="identity-title">나는 누구?</h2>
+    <p>이 휴대폰에서 사용할 이름을 골라 주세요.</p>
+    <div class="identity-options" id="identity-options"></div>
+    <form method="dialog"><button class="small-button">닫기</button></form>
+  </dialog>
+
+  <dialog id="topic-dialog" aria-labelledby="topic-title">
+    <h2 id="topic-title">기도제목 추가</h2>
+    <form id="topic-form">
+      <label for="topic-owner">누구를 위해 기도할까요?</label>
+      <select id="topic-owner" name="owner"></select>
+      <label for="topic-text">기도제목</label>
+      <textarea id="topic-text" name="text" maxlength="1000" rows="4" required></textarea>
+      <button class="primary" type="submit">저장</button>
+      <button class="small-button" type="button" data-close="topic-dialog">취소</button>
+    </form>
+  </dialog>
+
+  <dialog id="delete-dialog" aria-labelledby="delete-title">
+    <h2 id="delete-title">기도제목을 지울까요?</h2>
+    <p id="delete-preview"></p>
+    <div class="dialog-actions">
+      <button class="small-button" type="button" data-close="delete-dialog">취소</button>
+      <button class="primary" id="delete-topic" type="button">삭제</button>
+    </div>
+  </dialog>
+  <div class="effects" id="effects" aria-hidden="true"></div>
+  <div class="cheer" id="cheer" role="status" aria-live="polite" hidden></div>
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+</body>
+</html>
