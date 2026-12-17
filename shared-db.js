@@ -252,6 +252,12 @@
     return {
       doc,
       collection,
+      familyChat: {
+        authenticate: (member, password) => request({}, { action: 'familyChatAuth', member, password }),
+        list: token => request({}, { action: 'familyChatList', token }),
+        send: (token, id, text) => request({}, { action: 'familyChatSend', token, id, text }),
+        logout: token => request({}, { action: 'familyChatLogout', token })
+      },
       async check(path, field, value) {
         return (await request({}, { action: 'check', path, field, value })).match === true;
       },

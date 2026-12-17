@@ -731,6 +731,100 @@ function renderThanks() {
     renderThanksHistory(store);
   }
 }
+const familyChatClock = new Intl.DateTimeFormat('ko-KR', {
+  timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit'
+});
+let familyChat;
+function renderFamilyChat(chat, status = '') {
+  const log = byId('family-chat-scroll');
+  if (!chat || chat.signature !== JSON.stringify(chat.messages)) {
+    const nearBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 40;
+    if (chat) chat.signature = JSON.stringify(chat.messages);
+    const messages = chat?.messages ?? [];
+    log.innerHTML = messages.length ? `<ul>${messages.map(message => `
+      <li class="family-chat-message${message.member === me ? ' is-mine' : ''}">
+        <span><strong>${escapeHTML(memberName(message.member))}</strong> · ${familyChatClock.format(message.at)}</span>
+        <p>${escapeHTML(message.text)}</p>
+      </li>`).join('')}</ul>` : '<p class="empty">아직 메시지가 없어요.</p>';
+    if (nearBottom) log.scrollTop = log.scrollHeight;
+  }
+  byId('family-chat-send').disabled = !chat?.token || chat.sending;
+  byId('family-chat-status').textContent = status;
+}
+async function refreshFamilyChat(chat) {
+  if (chat !== familyChat || !chat.token || chat.reading) return;
+  clearTimeout(chat.timer);
+  if (page === 'family' && !document.hidden) {
+    chat.reading = true;
+    const revision = chat.revision;
+    try {
+      const { messages } = await db.familyChat.list(chat.token);
+      if (chat === familyChat && revision === chat.revision) {
+        chat.messages = messages;
+        renderFamilyChat(chat, chat.sending ? '보내는 중…' : chat.sendError);
+      }
+    } catch (error) {
+      if (chat !== familyChat) return;
+      if (error.code === 'chat_auth') chat.token = '';
+      renderFamilyChat(chat, chat.token ? '연결을 다시 확인하고 있어요.' : '대화를 계속하려면 다시 입장해 주세요.');
+    } finally {
+      chat.reading = false;
+    }
+  }
+  if (chat === familyChat && chat.token) chat.timer = setTimeout(() => refreshFamilyChat(chat), 3000);
+}
+async function startFamilyChat(member, password) {
+  const chat = { messages: [], revision: 0 };
+  familyChat = chat;
+  renderFamilyChat(chat, '대화에 연결하고 있어요.');
+  try {
+    const { token } = await db.familyChat.authenticate(member, password);
+    if (chat !== familyChat) {
+      void db.familyChat.logout(token).catch(() => {});
+      return;
+    }
+    chat.token = token;
+    void refreshFamilyChat(chat);
+  } catch {
+    if (chat === familyChat) renderFamilyChat(chat, '대화에 연결하지 못했어요. 다시 입장해 주세요.');
+  }
+}
+function stopFamilyChat() {
+  const chat = familyChat;
+  familyChat = undefined;
+  clearTimeout(chat?.timer);
+  if (chat?.token) void db.familyChat.logout(chat.token).catch(() => {});
+  byId('family-chat-form').reset();
+  renderFamilyChat();
+}
+byId('family-chat-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  const chat = familyChat;
+  const input = byId('family-chat-text');
+  const text = input.value.trim();
+  if (!chat?.token || chat.sending || !text || text.length > 300) return;
+  if (chat.draft?.text !== text) chat.draft = { id: crypto.randomUUID(), text };
+  chat.sending = true;
+  chat.sendError = '';
+  renderFamilyChat(chat, '보내는 중…');
+  try {
+    const { message } = await db.familyChat.send(chat.token, chat.draft.id, text);
+    if (chat !== familyChat) return;
+    chat.revision += 1;
+    chat.messages = [...chat.messages.filter(item => item.id !== message.id), message].slice(-60);
+    if (input.value.trim() === text) input.value = '';
+    chat.draft = undefined;
+    renderFamilyChat(chat);
+    const log = byId('family-chat-scroll');
+    log.scrollTop = log.scrollHeight;
+  } catch (error) {
+    if (error.code === 'chat_auth') chat.token = '';
+    chat.sendError = chat.token ? '전송에 실패했어요. 다시 보내 주세요.' : '대화를 계속하려면 다시 입장해 주세요.';
+  } finally {
+    chat.sending = false;
+    if (chat === familyChat) renderFamilyChat(chat, chat.sendError);
+  }
+});
 function validEventDate(month, day) {
   if (!Number.isInteger(month) || !Number.isInteger(day) || month < 1 || month > 12 || day < 1) return false;
   return day <= new Date(Date.UTC(2024, month, 0)).getUTCDate();
@@ -1776,6 +1870,7 @@ function showPage() {
 }
 function leaveFamily() {
   memberSession += 1;
+  stopFamilyChat();
   finishEntranceGreeting?.();
   me = '';
   db.clearMasterKey();
@@ -2002,6 +2097,7 @@ byId('entrance-form').addEventListener('submit', async event => {
         if (session !== memberSession) return;
       }
       me = member;
+      void startFamilyChat(member, password);
       if (location.hash !== '#family') history.replaceState(null, '', '#family');
       refreshSchedule();
       showPage();
@@ -2476,7 +2572,8 @@ function refreshSchedule() {
 
 const appVersion = document.querySelector('meta[name="app-version"]').content;
 let checkingVersion = false;
-const editing = () => entranceBusy || byId('entrance-password').value || byId('admin-password').value ||
+const editing = () => entranceBusy || familyChat?.sending || byId('family-chat-text').value ||
+  byId('entrance-password').value || byId('admin-password').value ||
   byId('dad-password').value || byId('dad-password-confirm').value ||
   pending.size > 0 || savingEntry || entryDraft || topicDraft || document.querySelector('dialog[open]');
 async function refreshPublishedApp() {

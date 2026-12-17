@@ -1490,6 +1490,34 @@ dialog h2 { margin-bottom: 10px; }
 .family-extra > p { margin-top: 8px; }
 .family-extra .empty { margin-top: 8px; font-size: .85rem; }
 .family-extra .section-head > button, .extra-actions button { min-height: 40px; }
+.family-chat-scroll {
+  max-height: 280px;
+  min-height: 58px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 9px;
+  border: 1px solid #ecdbcf;
+  border-radius: 14px;
+  background: #fff9f3;
+}
+.family-chat-scroll ul { display: grid; gap: 9px; margin: 0; padding: 0; list-style: none; }
+.family-chat-message {
+  width: fit-content;
+  max-width: 88%;
+  padding: 6px 10px;
+  border: 1px solid #eaddcf;
+  border-radius: 11px;
+  background: #fff;
+  overflow-wrap: anywhere;
+}
+.family-chat-message.is-mine { justify-self: end; border-color: #d8b4e7; background: #f5e8fa; }
+.family-chat-message > span { display: block; color: var(--muted); font-size: .72rem; }
+.family-chat-message p { margin: 3px 0 0; white-space: pre-wrap; }
+.family-chat-form { display: flex; align-items: stretch; gap: 8px; margin-top: 9px; }
+.family-chat-form textarea { flex: 1; resize: vertical; }
+.family-chat-form button { flex: none; min-height: 44px; }
+.family-chat-status { font-size: .81rem; color: var(--muted); }
+.family-chat-status:empty { display: none; }
 .family-list, .sticker-records { list-style: none; margin: 8px 0 0; padding: 0; }
 .family-list > li, .sticker-records > li { padding: 7px 0; border-top: 1px solid var(--line); }
 .family-list p { white-space: pre-wrap; }

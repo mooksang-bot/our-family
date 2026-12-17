@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#fff5e9">
-  <meta name="app-version" content="6bfe09597c3e8cd4">
+  <meta name="app-version" content="b1564cf3e2a401ce">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <title>우리 가족</title>
   <link rel="manifest" href="app.webmanifest">
@@ -13,9 +13,9 @@
   <link rel="preload" href="assets/garden/parents-album.webp" as="image">
   <link rel="preload" href="assets/garden/sisters-bubbles.webp" as="image">
   <link rel="preload" href="assets/garden/sisters-badminton.webp" as="image">
-  <link rel="stylesheet" href="style.css?v=6bfe09597c3e8cd4">
-  <script src="shared-db.js?v=6bfe09597c3e8cd4" defer></script>
-  <script src="app.js?v=6bfe09597c3e8cd4" defer></script>
+  <link rel="stylesheet" href="style.css?v=b1564cf3e2a401ce">
+  <script src="shared-db.js?v=b1564cf3e2a401ce" defer></script>
+  <script src="app.js?v=b1564cf3e2a401ce" defer></script>
 </head>
 <body>
   <section class="entrance" id="entrance" aria-labelledby="entrance-title">
@@ -138,6 +138,18 @@
         <section class="panel family-extra">
           <div class="section-head"><h2>오늘 가족 감사</h2><button class="small-button" type="button" data-open-thanks>한 줄 쓰기</button></div>
           <div id="home-thanks"></div>
+        </section>
+        <section class="panel family-extra family-chat" aria-labelledby="family-chat-title">
+          <div class="section-head"><h2 id="family-chat-title">실시간 가족 대화</h2></div>
+          <div class="family-chat-scroll" id="family-chat-scroll" role="log" aria-label="가족 대화 메시지" tabindex="0">
+            <p class="empty">아직 메시지가 없어요.</p>
+          </div>
+          <form class="family-chat-form" id="family-chat-form">
+            <label class="sr-only" for="family-chat-text">가족에게 보낼 메시지</label>
+            <textarea id="family-chat-text" rows="2" maxlength="300" placeholder="가족에게 메시지를 남겨요" required></textarea>
+            <button class="small-button" id="family-chat-send" type="submit" disabled>보내기</button>
+          </form>
+          <p class="family-chat-status" id="family-chat-status" role="status"></p>
         </section>
       </section>
 
