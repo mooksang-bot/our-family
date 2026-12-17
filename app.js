@@ -267,7 +267,7 @@ async function saveChange(type, id, data, { patch = false, token = type + '/' + 
   } finally {
     pending.delete(token);
     render();
-    if (saved && (type === 'checks' || type === 'entries' || (type === 'mission' && id === 'config'))) syncMission();
+    if (saved && (type === 'checks' || type === 'entries' || type === 'thanks' || (type === 'mission' && id === 'config'))) syncMission();
     if (saved && type === 'events') celebrateEvents();
     void refreshPublishedApp();
   }
@@ -304,7 +304,10 @@ function entryPeriod(entry) {
 function matchesWritingSlot(entry, { member, date, period }) {
   return entry.member === member && entry.date === date && entryPeriod(entry)?.id === period;
 }
-function activityTotals(dates, checks, entries) {
+function hasGratitude(record) {
+  return typeof record?.text === 'string' && Boolean(record.text.trim());
+}
+function activityTotals(dates, checks, entries, thanks = records('thanks')) {
   const included = new Set(dates);
   const scopedEntries = entries.filter(entry => included.has(entry.date));
   const totals = counts(scopedEntries);
@@ -317,36 +320,36 @@ function activityTotals(dates, checks, entries) {
     const prayers = dates.reduce((sum, date) => sum + periods.filter(
       period => checked(checks.get(date), period.id, member.id)
     ).length, 0);
-    return { ...member, prayers, writings: totals[member.id], creditedWritings: writingSlots.get(member.id).size };
+    const gratitude = [...included].filter(date => hasGratitude(thanks.get(date + '_' + member.id))).length;
+    return { ...member, prayers, gratitude, writings: totals[member.id], creditedWritings: writingSlots.get(member.id).size };
   });
 }
 function bonusScores(dates) {
-  const thanks = records('thanks');
   const quiz = records('quiz');
   const months = [...new Set(dates.map(date => date.slice(0, 7)))];
   const adjustments = records('bonus');
   return Object.fromEntries(members.map(({ id }) => [id, dates.reduce((sum, date) => {
     const key = date + '_' + id;
-    const gratitude = thanks.get(key)?.text;
-    return sum + Number(typeof gratitude === 'string' && Boolean(gratitude.trim())) + Number(quiz.get(key)?.correct === true);
+    return sum + Number(quiz.get(key)?.correct === true);
   }, 0) + months.reduce((sum, month) => {
     const points = adjustments.get(month + '_' + id)?.points;
     return sum + (Number.isSafeInteger(points) ? points : 0);
   }, 0)]));
 }
-function activityRanks(dates, checks, entries, includeBonus = false) {
+function activityRanks(dates, checks, entries, includeBonus = false, thanks = records('thanks')) {
   const bonuses = includeBonus ? bonusScores(dates) : {};
-  const ranking = activityTotals(dates, checks, entries).map(member => {
+  const ranking = activityTotals(dates, checks, entries, thanks).map(member => {
     const bonus = bonuses[member.id] ?? 0;
-    return { ...member, bonus, score: (member.prayers + member.creditedWritings) * pointsPerActivity + bonus };
+    return { ...member, bonus, score: (member.prayers + member.creditedWritings) * pointsPerActivity + member.gratitude + bonus };
   }).sort((a, b) => b.score - a.score);
   return ranking.map(member => ({
     ...member, rank: ranking.findIndex(other => other.score === member.score) + 1
   }));
 }
-function activityCounts({ prayers, writings }, showIcons = false) {
+function activityCounts({ prayers, writings, gratitude }, showIcons = false) {
   return `<span>${showIcons ? '<span aria-hidden="true">🙏 </span>' : ''}기도 ${prayers}회</span>
-    <span class="writing-count">${showIcons ? '<span aria-hidden="true">📖 </span>' : ''}필사 ${writings}회</span>`;
+    <span class="writing-count">${showIcons ? '<span aria-hidden="true">📖 </span>' : ''}필사 ${writings}회</span>
+    <span class="gratitude-count">감사 ${gratitude}점</span>`;
 }
 function animalFor(member) {
   const saved = records('members').get(member.id)?.animal;
@@ -387,12 +390,12 @@ function recordActions(type, id, item) {
     ${canChangeRecord(type, item, true) ? `<button class="small-button" type="button" data-record-type="${type}" data-delete-record="${escapeHTML(id)}" ${disabled}>삭제</button>` : ''}
   </div>`;
 }
-const scoresLoaded = () => loaded.has('checks') && loaded.has('entries');
+const scoresLoaded = () => loaded.has('checks') && loaded.has('entries') && loaded.has('thanks');
 function celebrateRankChange() {
   if (!me || !scoreTypes.every(type => loaded.has(type)) || [...pending.values()].some(change => scoreTypes.includes(change.type))) return false;
   const entries = [...confirmed.entries.values()];
-  const today = activityRanks([now.date], confirmed.checks, entries).find(member => member.id === me);
-  const month = activityRanks(monthDates(now.date), confirmed.checks, entries, true).find(member => member.id === me);
+  const today = activityRanks([now.date], confirmed.checks, entries, false, confirmed.thanks).find(member => member.id === me);
+  const month = activityRanks(monthDates(now.date), confirmed.checks, entries, true, confirmed.thanks).find(member => member.id === me);
   const before = previousRanks;
   previousRanks = { id: me, date: now.date, today: today.score > 0 && today.rank === 1, month: month.score > 0 && month.rank === 1 };
   if (before?.id !== me || before.date !== now.date) return false;
@@ -1381,8 +1384,7 @@ function renderHome() {
     const { id, name } = member;
     const mine = me === id;
     const total = periods.filter(period => checked(daily, period.id, id)).length;
-    const gratitude = thanks.get(now.date + '_' + id)?.text;
-    const thanked = typeof gratitude === 'string' && Boolean(gratitude.trim());
+    const thanked = hasGratitude(thanks.get(now.date + '_' + id));
     const { rank } = ranks.find(result => result.id === id);
     const { current, longest } = streaks.get(id);
     const editable = canEditMember(id);
@@ -1656,8 +1658,8 @@ function missionConfig(config = records('mission').get('config')) {
     prize: typeof config?.prize === 'string' && config.prize.trim() ? config.prize : missionDefaults.prize
   };
 }
-function missionResult(days, checks, entries, config) {
-  const score = activityRanks(days, checks, entries).reduce((sum, member) => sum + member.score, 0);
+function missionResult(days, checks, entries, config, thanks = records('thanks')) {
+  const score = activityRanks(days, checks, entries, false, thanks).reduce((sum, member) => sum + member.score, 0);
   return { week: days[0], score, ...config, success: score >= config.goal };
 }
 function celebrateMission(result) {
@@ -1669,9 +1671,9 @@ async function reconcileMission(week, previous) {
   missionHistoryLoading = true;
   try {
     // 주간 결과는 캐시 대신 공유 저장소를 다시 확인한 후 확정해요.
-    const snapshots = await Promise.all(['checks', 'entries', 'mission'].map(type => db.collection(type).get()));
+    const snapshots = await Promise.all(['checks', 'entries', 'mission', 'thanks'].map(type => db.collection(type).get()));
     if (snapshots.some(snapshot => snapshot.metadata.fromCache)) return;
-    const [checks, entries, mission] = snapshots.map(snapshot => new Map(snapshot.docs.map(doc => [doc.id, doc.data()])));
+    const [checks, entries, mission, thanks] = snapshots.map(snapshot => new Map(snapshot.docs.map(doc => [doc.id, doc.data()])));
     if (week[0] !== weekDates(now.date, 0, 1)[0]) return;
     const config = missionConfig(mission.get('config') ?? null);
     for (const days of [previous, week]) {
@@ -1682,7 +1684,7 @@ async function reconcileMission(week, previous) {
         continue;
       }
       if (records('mission').has(days[0])) continue;
-      const result = missionResult(days, checks, [...entries.values()], config);
+      const result = missionResult(days, checks, [...entries.values()], config, thanks);
       if (days === previous || result.success) {
         const stored = await saveChange('mission', result.week, result);
         if (stored && days === week) celebrateMission(result);
@@ -1702,7 +1704,7 @@ function syncMission() {
   if (missionHistoryLoading) return;
   const needsResult = !records('mission').has(previous[0]);
   const reached = !saved && missionResult(week, confirmed.checks, [...confirmed.entries.values()],
-    missionConfig(confirmed.mission.get('config') ?? null)).success;
+    missionConfig(confirmed.mission.get('config') ?? null), confirmed.thanks).success;
   if (needsResult || reached) void reconcileMission(week, previous);
 }
 function renderMission() {
@@ -1713,7 +1715,7 @@ function renderMission() {
   const { goal, prize, score, success } = missionResult(days, records('checks'), currentEntries(days), config);
   const previous = store.get(weekDates(now.date, -1, 1)[0]);
   byId('mission-content').innerHTML = `
-    <p class="table-note">${shortDate.format(utcDate(days[0]))} ~ ${shortDate.format(utcDate(days.at(-1)))} · 월~일 기도·필사 점수</p>
+    <p class="table-note">${shortDate.format(utcDate(days[0]))} ~ ${shortDate.format(utcDate(days.at(-1)))} · 월~일 기도·필사·감사 점수</p>
     <p class="mission-total">모두 합쳐 <strong>${score}/${goal}점</strong></p>
     <progress class="mission-progress" aria-label="가족 팀 미션 진행률" max="${goal}" value="${Math.min(score, goal)}"></progress>
     <p>${achieved?.success || success ? '🎉 미션 성공 · ' : '성공 상품 · '}${escapeHTML(prize)}</p>
@@ -2206,7 +2208,7 @@ byId('thanks-form').addEventListener('submit', event => {
   void saveFromForm(event.target, async () => {
     if (await existingSharedRecord('thanks', id)) return;
     if (await saveChange('thanks', id, { date, member, text, at: Date.now() })) {
-      if (!celebrateRankChange()) celebrate('감사 한 줄을 저장했어요! 보너스 +1점 ✨');
+      if (!celebrateRankChange()) celebrate('감사 한 줄을 저장했어요! +1점 ✨');
     }
   });
 });
@@ -2635,7 +2637,7 @@ function acceptSnapshot(type, snapshot) {
   render();
   if (type === 'cheers') receiveStickers();
   if (type === 'events') celebrateEvents();
-  if (type === 'checks' || type === 'entries' || type === 'mission') syncMission();
+  if (type === 'checks' || type === 'entries' || type === 'thanks' || type === 'mission') syncMission();
 }
 
 for (const type of types) {

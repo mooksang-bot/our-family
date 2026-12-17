@@ -1015,11 +1015,11 @@ main { --page-gutter: clamp(12px, 4vw, 22px); padding-inline: var(--page-gutter)
   font-variant-numeric: tabular-nums;
 }
 .activity-count > span { white-space: nowrap; }
-.writing-count::before { content: "·"; margin-inline-end: .25em; }
+.writing-count::before, .gratitude-count::before { content: "·"; margin-inline-end: .25em; }
 .activity-count.card-count { justify-content: center; font-size: clamp(.63rem, 3.45vw, .76rem); }
 @media (max-width: 359px) {
   .card-count { flex-direction: column; align-items: center; }
-  .card-count .writing-count::before { content: none; }
+  .card-count :is(.writing-count, .gratitude-count)::before { content: none; }
 }
 
 .dock {

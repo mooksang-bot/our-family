@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#fff5e9">
-  <meta name="app-version" content="b1564cf3e2a401ce">
+  <meta name="app-version" content="611f4f61369659b3">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <title>우리 가족</title>
   <link rel="manifest" href="app.webmanifest">
@@ -13,9 +13,9 @@
   <link rel="preload" href="assets/garden/parents-album.webp" as="image">
   <link rel="preload" href="assets/garden/sisters-bubbles.webp" as="image">
   <link rel="preload" href="assets/garden/sisters-badminton.webp" as="image">
-  <link rel="stylesheet" href="style.css?v=b1564cf3e2a401ce">
-  <script src="shared-db.js?v=b1564cf3e2a401ce" defer></script>
-  <script src="app.js?v=b1564cf3e2a401ce" defer></script>
+  <link rel="stylesheet" href="style.css?v=611f4f61369659b3">
+  <script src="shared-db.js?v=611f4f61369659b3" defer></script>
+  <script src="app.js?v=611f4f61369659b3" defer></script>
 </head>
 <body>
   <section class="entrance" id="entrance" aria-labelledby="entrance-title">
@@ -403,13 +403,13 @@
   <dialog id="thanks-dialog" aria-labelledby="thanks-title">
     <h2 id="thanks-title">오늘의 감사 한 줄</h2>
     <form id="thanks-form">
-      <label for="thanks-text">오늘 감사했던 일 (100자 이내)</label>
+      <label for="thanks-text">오늘 감사했던 일 (100자 이내, 하루 1점)</label>
       <textarea id="thanks-text" name="text" maxlength="100" rows="3" required></textarea>
       <button class="primary" type="submit">감사 기록하기</button>
       <button class="small-button" type="button" data-close="thanks-dialog">취소</button>
     </form>
     <div class="thanks-receipt" id="thanks-receipt" hidden>
-      <strong>오늘 감사를 남겼어요 ✨</strong>
+      <strong>오늘 감사를 남겼어요! +1점 ✨</strong>
       <p id="thanks-receipt-text"></p>
       <button class="small-button" type="button" id="thanks-done" data-close="thanks-dialog">닫기</button>
     </div>
