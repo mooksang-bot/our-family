@@ -799,7 +799,10 @@ function openEntrance(member, message = '') {
   if (entranceBusy || me) return;
   entranceMember = member;
   entranceMessage = message;
-  byId('entrance-password').value = '';
+  const input = byId('entrance-password');
+  input.value = '';
+  // 브라우저의 저장된 로그인 추천 대신 가려진 입력칸에서 직접 입력받아요.
+  if (!CSS.supports('-webkit-text-security', 'disc')) input.type = 'password';
   renderEntrance();
   byId('entrance-dialog').showModal();
 }

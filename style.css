@@ -812,6 +812,7 @@ p, h1, h2, h3, blockquote, li { overflow-wrap: anywhere; }
 #garden-welcome-message { font-size: clamp(.94rem, 5vw, 1.22rem); font-weight: 860; }
 .garden-welcome .small-button { margin-top: 5px; }
 #entrance-dialog { text-align: left; }
+#entrance-password { -webkit-text-security: disc; }
 .entrance-form .dialog-actions { margin-top: 4px; }
 .entrance-form .primary { margin-top: 0; min-height: 46px; border-color: #e9ab54; background: linear-gradient(#a65b34, #78412b); }
 .entrance-status { color: #843745; font-size: .8rem; font-weight: 750; }
