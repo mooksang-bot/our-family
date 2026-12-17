@@ -910,6 +910,14 @@ main { --page-gutter: clamp(12px, 4vw, 22px); padding-inline: var(--page-gutter)
 .family-card.mom { --accent: #9b75b2; --tint: #eeddf8; --glow: #fffbff; }
 .family-card.esther { --accent: #c98192; --tint: #ffe1eb; --glow: #fff9fa; }
 .family-card.elisha { --accent: #6ca893; --tint: #ddf2e9; --glow: #fafdf7; }
+.family-card.is-signed-in {
+  border-color: #a044f0;
+  box-shadow: 0 0 0 1px #b55dfa, 0 0 15px #b960f380, inset 0 0 12px #c87bfa42;
+  animation: family-card-neon 3.2s ease-in-out infinite alternate;
+}
+@keyframes family-card-neon {
+  to { box-shadow: 0 0 0 2px #c97afa, 0 0 22px #b960f3ad, inset 0 0 16px #c87bfa59; }
+}
 .photo-button { position: relative; display: block; width: fit-content; padding: 0; border: 0; border-radius: 50%; background: transparent; margin: 0 auto 7px; }
 .avatar { object-fit: cover; border-radius: 50%; background: #ffe8ce; aspect-ratio: 1; }
 .photo-button .avatar {
@@ -948,7 +956,55 @@ main { --page-gutter: clamp(12px, 4vw, 22px); padding-inline: var(--page-gutter)
   background: #fff8f2;
   border: 1px solid #eadbd0;
 }
-.day-status > .complete { color: #604007; background: #fff0b4; border-color: #e1b863; box-shadow: 0 0 8px #edbd5369; }
+.day-status > .complete { color: #136230; background: #e8f7e9; border-color: #9bcc9e; }
+.day-status > .complete svg { stroke-width: 3; }
+.card-activities {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 3px;
+  max-width: 172px;
+  margin: 7px auto 9px;
+}
+.card-activity {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 2px;
+  min-height: 44px;
+  padding: 3px 0;
+  border: 1px solid #e4d9d1;
+  border-radius: 10px;
+  background: #fffaf5;
+  color: #604e47;
+  font-size: .69rem;
+  font-weight: 800;
+  line-height: 1.2;
+  text-decoration: none;
+}
+.card-activity.is-complete { color: #136230; background: #e8f7e9; border-color: #9bcc9e; }
+.card-activity-symbol { position: relative; display: flex; font-size: 1.02rem; }
+.is-signed-in .card-activity:not(.is-complete) .card-activity-symbol {
+  color: #873db8;
+  animation: family-card-sparkle 2.6s ease-in-out infinite;
+}
+.is-signed-in .card-activity:nth-child(2) .card-activity-symbol { animation-delay: .45s; }
+.is-signed-in .card-activity:nth-child(3) .card-activity-symbol { animation-delay: .9s; }
+@keyframes family-card-sparkle {
+  50% { filter: drop-shadow(0 0 4px #cf72fa); transform: scale(1.12); }
+}
+.card-tick {
+  position: absolute;
+  right: -8px;
+  top: -3px;
+  display: grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #16783a;
+  color: #fff;
+}
+.card-tick svg { width: 11px; height: 11px; stroke-width: 3; }
 .activity-count {
   display: flex;
   flex-wrap: wrap;

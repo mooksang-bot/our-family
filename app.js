@@ -40,6 +40,8 @@ const icons = {
   home: '<path d="m3 10 9-7 9 7v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 21v-6a3 3 0 0 1 6 0v6"/>',
   prayer: '<path d="M12 21c-1.8-1.4-8-5.5-8-10a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 11c0 4.5-6.2 8.6-8 10Z"/><path d="M12 2v2m7 1 1-1M5 5 4 4"/>',
   book: '<path d="M12 6c-3-2-6-2.5-10-1v14c4-1.5 7-1 10 1 3-2 6-2.5 10-1V5c-4-1.5-7-1-10 1v14"/>',
+  gratitude: '<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M5 12v8h14v-8M12 8v12m0-12H8a2.5 2.5 0 1 1 2.3-3.5L12 8Zm0 0h4a2.5 2.5 0 1 0-2.3-3.5L12 8Z"/>',
+  check: '<path d="m5 12 4 4L19 6"/>',
   records: '<rect x="4" y="5" width="16" height="16" rx="3"/><path d="M8 3v4m8-4v4M4 10h16m-12 5h2m4 0h2m-8 3h2"/>',
   more: '<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
   sunrise: '<path d="M3 18h18M5 21h14m-3-6a4 4 0 0 0-8 0m4-11v3M4 9l2 2m14-2-2 2"/>',
@@ -1263,31 +1265,49 @@ function renderHeader() {
   sound.setAttribute('aria-label', muted ? '소리 켜기' : '소리 끄기');
   byId('connection').hidden = failedReads.size === 0;
 }
+function homeActivity(label, icon, done, action = '') {
+  const content = `<span class="card-activity-symbol">${svg(icon)}${done ? `<span class="card-tick">${svg('check')}</span>` : ''}</span>
+    <span>${label}</span><span class="sr-only"> ${done ? '완료' : '미완료'}</span>`;
+  const classes = 'card-activity' + (done ? ' is-complete' : '');
+  if (action === 'thanks') return `<button class="${classes}" type="button" data-open-thanks>${content}</button>`;
+  if (action) return `<a class="${classes}" href="#${action}">${content}</a>`;
+  return `<span class="${classes}">${content}</span>`;
+}
 function renderHome() {
   byId('family-date').textContent = dateText(now.date);
   const checks = records('checks');
   const daily = checks.get(now.date);
   const week = weekDates(now.date);
   const entries = currentEntries(week);
+  const todayWritings = counts(entries.filter(entry => entry.date === now.date));
+  const thanks = records('thanks');
   const ranks = activityRanks([now.date], checks, entries);
   const streaks = activityStreaks(checks, currentEntries());
   byId('family-cards').innerHTML = activityTotals(week, checks, entries).map(member => {
     const { id, name } = member;
+    const mine = me === id;
     const total = periods.filter(period => checked(daily, period.id, id)).length;
+    const gratitude = thanks.get(now.date + '_' + id)?.text;
+    const thanked = typeof gratitude === 'string' && Boolean(gratitude.trim());
     const { rank } = ranks.find(result => result.id === id);
     const { current, longest } = streaks.get(id);
     const editable = canEditMember(id);
     const character = `<span class="character-art">${animalImage(animalFor(member))}${animalCostume(longest)}</span>`;
-    return `<article class="family-card ${id} ${total === 3 ? 'gleam' : ''}">
+    return `<article class="family-card ${id}${mine ? ' is-signed-in' : ''}">
       <span class="home-rank">${rankBadge(rank)}</span>
       ${editable ? `<button class="photo-button" type="button" data-photo="${id}" aria-label="${name} 사진 올리기" ${busy('members', id) ? 'disabled' : ''}>
         ${avatar(id)}<span class="camera">${svg('camera')}</span>
       </button>` : `<span class="photo-button">${avatar(id)}</span>`}
-      <h3>${name} ${me === id ? '<small>나</small>' : ''}</h3>
+      <h3>${name} ${mine ? '<small>나</small>' : ''}</h3>
       <div class="day-status" aria-label="${name}의 오늘 기도">${periods.map(period => {
         const done = checked(daily, period.id, id);
-        return `<span class="${done ? 'complete' : ''}" title="${period.name} ${done ? '완료' : '아직'}">${svg(period.icon)}<span>${period.name}</span><span class="sr-only"> ${done ? '완료' : '아직'}</span></span>`;
+        return `<span class="${done ? 'complete' : ''}" title="${period.name} ${done ? '완료' : '아직'}">${svg(done ? 'check' : period.icon)}<span>${period.name}</span><span class="sr-only"> ${done ? '완료' : '아직'}</span></span>`;
       }).join('')}</div>
+      <div class="card-activities" aria-label="${name}의 오늘 활동">
+        ${homeActivity('기도', 'prayer', total > 0, mine ? 'prayer' : '')}
+        ${homeActivity('필사', 'book', todayWritings[id] > 0, mine ? 'writing' : '')}
+        ${homeActivity('감사', 'gratitude', thanked, mine && !thanked ? 'thanks' : '')}
+      </div>
       <p class="activity-count card-count"><span class="sr-only">이번 주 </span>${activityCounts(member, true)}</p>
       <p class="streak-label">🔥 연속 ${current}일</p>
       ${editable ? `<button class="small-button character-button" type="button" data-character="${id}" aria-label="${name} · 캐릭터 바꾸기" ${busy('members', id) ? 'disabled' : ''}>
