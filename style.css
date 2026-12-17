@@ -1491,10 +1491,14 @@ dialog h2 { margin-bottom: 10px; }
 .family-extra .empty { margin-top: 8px; font-size: .85rem; }
 .family-extra .section-head > button, .extra-actions button { min-height: 40px; }
 .family-chat-scroll {
-  max-height: 280px;
+  max-height: 340px;
+  max-height: clamp(225px, 45dvh, 420px);
   min-height: 58px;
   overflow-y: auto;
+  overflow-anchor: none;
   overscroll-behavior: contain;
+  touch-action: pan-y;
+  scrollbar-gutter: stable;
   padding: 9px;
   border: 1px solid #ecdbcf;
   border-radius: 14px;
@@ -1513,6 +1517,15 @@ dialog h2 { margin-bottom: 10px; }
 .family-chat-message.is-mine { justify-self: end; border-color: #d8b4e7; background: #f5e8fa; }
 .family-chat-message > span { display: block; color: var(--muted); font-size: .72rem; }
 .family-chat-message p { margin: 3px 0 0; white-space: pre-wrap; }
+.family-chat-window { position: relative; }
+.family-chat-latest {
+  position: absolute;
+  right: 14px;
+  bottom: 10px;
+  min-height: 44px;
+  background: #fffaf5;
+  box-shadow: 0 2px 7px #542e3429;
+}
 .family-chat-form { display: flex; align-items: stretch; gap: 8px; margin-top: 9px; }
 .family-chat-form textarea { flex: 1; resize: vertical; }
 .family-chat-form button { flex: none; min-height: 44px; }

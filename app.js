@@ -738,22 +738,45 @@ const familyChatClock = new Intl.DateTimeFormat('ko-KR', {
   timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit'
 });
 let familyChat;
+function atFamilyChatBottom(log) {
+  return log.scrollHeight - log.scrollTop - log.clientHeight <= 24;
+}
 function renderFamilyChat(chat, status = '') {
   const log = byId('family-chat-scroll');
-  if (!chat || chat.signature !== JSON.stringify(chat.messages)) {
-    const nearBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 40;
-    if (chat) chat.signature = JSON.stringify(chat.messages);
-    const messages = chat?.messages ?? [];
+  const messages = chat?.messages ?? [];
+  const signature = JSON.stringify(messages);
+  if (!chat || chat.signature !== signature) {
+    const nearBottom = atFamilyChatBottom(log);
+    const top = log.getBoundingClientRect().top;
+    const currentIds = new Set(messages.map(message => message.id));
+    const anchor = nearBottom ? null : [...log.querySelectorAll('[data-message-id]')].find(row =>
+      row.getBoundingClientRect().bottom > top && currentIds.has(row.dataset.messageId)
+    );
+    const offset = anchor ? anchor.getBoundingClientRect().top - top : 0;
+    if (chat) chat.signature = signature;
     log.innerHTML = messages.length ? `<ul>${messages.map(message => `
-      <li class="family-chat-message${message.member === me ? ' is-mine' : ''}">
+      <li class="family-chat-message${message.member === me ? ' is-mine' : ''}" data-message-id="${escapeHTML(message.id)}">
         <span><strong>${escapeHTML(memberName(message.member))}</strong> · ${familyChatClock.format(message.at)}</span>
         <p>${escapeHTML(message.text)}</p>
       </li>`).join('')}</ul>` : '<p class="empty">아직 메시지가 없어요.</p>';
     if (nearBottom) log.scrollTop = log.scrollHeight;
+    else if (anchor) {
+      const row = log.querySelector(`[data-message-id="${CSS.escape(anchor.dataset.messageId)}"]`);
+      if (row) log.scrollTop += row.getBoundingClientRect().top - top - offset;
+    }
   }
+  byId('family-chat-latest').hidden = atFamilyChatBottom(log);
   byId('family-chat-send').disabled = !chat?.token || chat.sending;
   byId('family-chat-status').textContent = status;
 }
+byId('family-chat-scroll').addEventListener('scroll', event => {
+  byId('family-chat-latest').hidden = atFamilyChatBottom(event.currentTarget);
+}, { passive: true });
+byId('family-chat-latest').addEventListener('click', () => {
+  const log = byId('family-chat-scroll');
+  log.focus({ preventScroll: true });
+  log.scrollTop = log.scrollHeight;
+});
 async function refreshFamilyChat(chat) {
   if (chat !== familyChat || !chat.token || chat.reading) return;
   clearTimeout(chat.timer);
